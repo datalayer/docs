@@ -281,7 +281,7 @@ const PdfDocument = () => {
       }}
     >
       <Box sx={{ minWidth: 0, mx: 'auto', maxWidth: 1100, px: 3 }}>
-        <Editor
+        <Editor treeView
           initialEditorState={INITIAL_LEXICAL_STATE}
           runtimeEnabled={false}
         />

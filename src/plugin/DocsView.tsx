@@ -21,6 +21,7 @@ import { Suspense, lazy, useMemo, useRef } from 'react';
 import { defineExtension, type AnyLexicalExtensionArgument } from 'lexical';
 import { Spinner, Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
+import { LexicalProvider } from '../context/LexicalContext';
 import { docId, replaceDoc, useOpenDoc, type DocContent } from './store';
 
 const Editor = lazy(() => import('../editor/Editor'));
@@ -90,14 +91,16 @@ export const DocsView = (): JSX.Element | null => {
         {open.title}
       </Text>
       {/* The editor's own skeleton waits inside it, for a collaborative room. */}
-      <Suspense fallback={<Spinner size="medium" />}>
-        <Editor
-          key={id}
-          id={id}
-          initialEditorState={initial.current.state}
-          extensions={extensions}
-        />
-      </Suspense>
+      {/* The editor reports itself to the Lexical context (useLexical). */}
+      <LexicalProvider key={id}>
+        <Suspense fallback={<Spinner size="medium" />}>
+          <Editor
+            id={id}
+            initialEditorState={initial.current.state}
+            extensions={extensions}
+          />
+        </Suspense>
+      </LexicalProvider>
     </Box>
   );
 };

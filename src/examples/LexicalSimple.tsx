@@ -141,7 +141,7 @@ const LexicalEditor = ({ hasRuntime }: { hasRuntime: boolean }) => {
         </Flash>
       ) : null}
       <Box>
-        <Editor
+        <Editor treeView
           id={collaboration?.id}
           collaboration={collaboration}
           initialEditorState={INITIAL_LEXICAL_STATE}

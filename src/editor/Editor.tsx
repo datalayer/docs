@@ -70,6 +70,8 @@ type Props = {
   notebook?: INotebookContent;
   onSessionConnection?: OnSessionConnection;
   runtimeEnabled?: boolean;
+  /** Lexical's state tree under the editor, for development: off unless asked. */
+  treeView?: boolean;
   initialEditorState?: InitialEditorStateType;
   /**
    * More of the document, or the bundled parts configured: what only the
@@ -179,6 +181,7 @@ export function EditorContainer(props: Props) {
     onSessionConnection,
     collaboration,
     runtimeEnabled = true,
+    treeView = false,
   } = props;
   const [editor] = useLexicalComposerContext();
   const [activeEditor, setActiveEditor] = useState(editor);
@@ -250,7 +253,7 @@ export function EditorContainer(props: Props) {
         ) : (
           <DocumentSkeleton maxWidth="100%" />
         )}
-        <TreeViewPlugin />
+        {treeView && <TreeViewPlugin />}
         {id && <LexicalStatePlugin />}
         <TableCellResizerPlugin />
         <TableActionMenuPlugin />

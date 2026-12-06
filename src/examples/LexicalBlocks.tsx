@@ -165,7 +165,7 @@ export const LexicalBlocks = () => (
         </Text>
       </Box>
       <LexicalProvider>
-        <Editor
+        <Editor treeView
           initialEditorState={INITIAL_STATE}
           extensions={EXTENSIONS}
           runtimeEnabled={false}

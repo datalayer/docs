@@ -129,7 +129,7 @@ export const LexicalMarimo = () => (
         </Text>
       </Box>
       <LexicalProvider>
-        <Editor initialEditorState={INITIAL_STATE} runtimeEnabled={true} />
+        <Editor treeView initialEditorState={INITIAL_STATE} runtimeEnabled={true} />
       </LexicalProvider>
     </Box>
   </LexicalPrimerThemeProvider>

@@ -308,7 +308,7 @@ const FormatsTabs = () => {
 
       {/* The document. Always mounted: the other tabs are views of it. */}
       <Box sx={{ display: tab === 'editor' ? 'block' : 'none' }}>
-        <Editor
+        <Editor treeView
           notebook={INITIAL_NBFORMAT_MODEL}
           onSessionConnection={() => {
             // Intentionally no-op: avoid noisy session logs on reconnection/state updates.

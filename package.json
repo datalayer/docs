@@ -62,7 +62,7 @@
     "@atlaskit/react-ufo": "^3.14.15",
     "@atlaskit/tokens": "^11.4.3",
     "@datalayer/core": "^1.3.0",
-    "@datalayer/decks": "^1.0.4",
+    "@datalayer/decks": "^1.0.11",
     "@datalayer/icons-react": "^1.0.0",
     "@datalayer/jupyter-react": "^2.0.22",
     "@datalayer/lexical-loro": "^1.0.0",

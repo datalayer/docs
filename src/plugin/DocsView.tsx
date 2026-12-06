@@ -22,7 +22,7 @@ import { defineExtension, type AnyLexicalExtensionArgument } from 'lexical';
 import { Spinner, Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import { LexicalProvider } from '../context/LexicalContext';
-import { docId, replaceDoc, useOpenDoc, type DocContent } from './store';
+import { docId, replaceDoc, useDocsState, useOpenDoc, type DocContent } from './store';
 
 const Editor = lazy(() => import('../editor/Editor'));
 
@@ -62,6 +62,7 @@ export const createSaveExtension = (
 
 export const DocsView = (): JSX.Element | null => {
   const open = useOpenDoc();
+  const { browserKernel } = useDocsState();
   const id = open ? docId(open) : undefined;
   // The state the editor starts from is read once per document: a save
   // rewrites the catalog's copy, and the editor must not be rebuilt for it.
@@ -86,7 +87,16 @@ export const DocsView = (): JSX.Element | null => {
     return null;
   }
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 2,
+        // The page spans the viewport, less the title, the toolbar and the
+        // shell around it, and a margin at the bottom.
+        '& .editor-scroller': { minHeight: 'calc(100dvh - 260px)' },
+      }}
+    >
       <Text as="h2" sx={{ fontSize: 3, fontWeight: 'bold', m: 0 }}>
         {open.title}
       </Text>
@@ -98,6 +108,7 @@ export const DocsView = (): JSX.Element | null => {
             id={id}
             initialEditorState={initial.current.state}
             extensions={extensions}
+            lite={browserKernel}
           />
         </Suspense>
       </LexicalProvider>

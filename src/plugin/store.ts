@@ -48,11 +48,13 @@ export type DocsState = {
   creating: boolean;
   /** Where documents are saved and loaded, when the plugin was given one. */
   backendUrl?: string;
+  /** Whether the documents' cells run on a kernel in the browser (Pyodide). */
+  browserKernel: boolean;
   /** The last thing the backend said that went wrong, for the list to show. */
   error?: string;
 };
 
-const INITIAL: DocsState = { creating: false };
+const INITIAL: DocsState = { creating: false, browserKernel: false };
 
 let state: DocsState = INITIAL;
 let catalog: Map<string, DocEntry> = new Map();
@@ -126,6 +128,8 @@ export const openDoc = (id: string): void => set({ selected: id });
 export const closeDoc = (): void => set({ selected: undefined });
 export const beginNewDoc = (): void => set({ creating: true });
 export const cancelNewDoc = (): void => set({ creating: false });
+export const configureDocsKernel = (browserKernel: boolean): void =>
+  set({ browserKernel });
 export const configureDocsBackend = (backendUrl: string | undefined): void =>
   set({ backendUrl: backendUrl ? backendUrl.replace(/\/+$/, '') : undefined });
 
@@ -177,6 +181,17 @@ export const isDocContent = (value: unknown): value is DocContent =>
   typeof (value as { root?: unknown }).root === 'object';
 
 /** The text of an editor state, one block a line — the Python half's `plain_text`. */
+/** The element nodes that sit in a line of text rather than make a block. */
+const INLINE_TYPES = new Set([
+  'linebreak',
+  'link',
+  'autolink',
+  'tab',
+  'hashtag',
+  'mention',
+  'equation',
+]);
+
 export const plainText = (content: DocContent): string => {
   const lines: string[] = [];
   type Node = { text?: unknown; type?: unknown; children?: unknown };
@@ -195,12 +210,13 @@ export const plainText = (content: DocContent): string => {
     }
     return childrenOf(node).map(inline).join('');
   };
+  const isInline = (node: Node): boolean =>
+    typeof node.text === 'string' || INLINE_TYPES.has(String(node.type));
   const block = (node: Node): void => {
     const children = childrenOf(node);
-    if (
-      children.length > 0 &&
-      children.every(child => 'children' in child && !('text' in child))
-    ) {
+    // Blocks, unless one of them is inline: a block without children (a rule,
+    // an embed, a cell's output) is still a block, and has no text.
+    if (children.length > 0 && !children.some(isInline)) {
       children.forEach(block);
       return;
     }

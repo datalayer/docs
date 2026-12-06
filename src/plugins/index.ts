@@ -35,6 +35,7 @@ export * from './MarkdownPlugin';
 export * from './NbformatContentPlugin';
 export * from './ShortcutsPlugin';
 export * from './TableOfContentsPlugin';
+export * from './ScrollToTopPlugin';
 export * from './TablePlugin';
 export { default as TableActionMenuPlugin } from './TableActionMenuPlugin';
 export { default as TableHoverActionsPlugin } from './TableHoverActionsPlugin';

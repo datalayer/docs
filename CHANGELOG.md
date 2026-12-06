@@ -2,6 +2,24 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 1.0.0
+
+- The interface (`docs serve`): a front page (the document artwork, then your
+  documents as cards, each with a delete button), a Home button, metal dark
+  until the reader picks another theme, primer-addons' scrollbar everywhere.
+- A document opens (the editor in its Lexical provider), at its top
+  (`ScrollToTopPlugin`), spanning the viewport; its cells run on a kernel in
+  the browser (Pyodide, the plugin's `browserKernel`); the Marimo cell is
+  listed but disabled; the table of contents is a primer-addons Card.
+- New documents, from the interface and the CLI, start from the full example
+  (formatting, lists, tables, collapsibles, Excalidraw, equations, code,
+  Jupyter cells); `docs text` reads one block a line whatever the blocks.
+- The Editor's Lexical state tree only with `treeView`.
+- Builds: the interface and the container build (Tailwind for this package's
+  styles only, one Primer, a UMD module kept off the page's global AMD
+  `define`); the lib build has its Jest types; npm installs with
+  `legacy-peer-deps`.
+
 ## 0.0.1
 
 - First release: `@datalayer/jupyter-lexical` 2.0.22 (with its shared

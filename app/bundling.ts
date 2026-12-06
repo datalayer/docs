@@ -16,6 +16,8 @@
  * - Tailwind for this package's styles only: a dependency's stylesheet gets
  *   autoprefixer alone (Tailwind's import resolver does not know the `~package`
  *   prefix `@jupyterlab/apputils-extension` uses), decided per file.
+ * - a UMD module's AMD branch off (`loaders/no-global-amd.cjs`): the browser
+ *   kernel's loader puts a global `define` on the page.
  * - one Primer: `@primer/react` and its `experimental` subpath named exactly
  *   (as decks does), since `dedupe`, a prefix alias underneath, bypasses
  *   Primer's `exports` map and cannot find `experimental` as a path.
@@ -52,6 +54,11 @@ export const jupyterBundling: Pick<RsbuildConfig, 'tools' | 'resolve'> = {
         .rule('raw-css')
         .test(/\.raw\.css$/)
         .type('asset/source');
+      chain.module
+        .rule('no-global-amd')
+        .test(/[\\/]es6-promise-pool[\\/]/)
+        .use('no-global-amd')
+        .loader(require.resolve('./loaders/no-global-amd.cjs'));
       chain.module
         .rule('wheel')
         .test(/\.whl$/)

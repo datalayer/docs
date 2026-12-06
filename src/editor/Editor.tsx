@@ -33,7 +33,7 @@ import { LexicalExtensionComposer } from '@lexical/react/LexicalExtensionCompose
 import { useExtensionComponent } from '@lexical/react/useExtensionComponent';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { INotebookContent } from '@jupyterlab/nbformat';
-import { useJupyter, OnSessionConnection } from '@datalayer/jupyter-react';
+import { useJupyter, OnSessionConnection, type Lite } from '@datalayer/jupyter-react';
 import {
   CodeActionMenuPlugin,
   CommentPlugin,
@@ -46,6 +46,7 @@ import {
   TableHoverActionsV2Plugin,
   TableOfContentsPlugin,
   TreeViewPlugin,
+  ScrollToTopPlugin,
 } from '../plugins';
 import { ToolbarPlugin } from '../plugins/ToolbarPlugin';
 import { LexicalStatePlugin } from '../plugins/LexicalStatePlugin';
@@ -70,6 +71,11 @@ type Props = {
   notebook?: INotebookContent;
   onSessionConnection?: OnSessionConnection;
   runtimeEnabled?: boolean;
+  /**
+   * A kernel in the browser for the cells: `true` for Pyodide, or any
+   * JupyterLite kernel package (jupyter-react's `lite`).
+   */
+  lite?: Lite;
   /** Lexical's state tree under the editor, for development: off unless asked. */
   treeView?: boolean;
   initialEditorState?: InitialEditorStateType;
@@ -130,13 +136,16 @@ export function createEditorExtension(
  */
 const RuntimePlugins = ({
   runtimeEnabled,
+  lite,
   onSessionConnection,
 }: {
   runtimeEnabled: boolean;
+  lite?: Lite;
   onSessionConnection?: OnSessionConnection;
 }) => {
   const { defaultKernel } = useJupyter({
     startDefaultKernel: runtimeEnabled,
+    lite,
   });
   // Each is the `Component` of its extension's output: built once when the
   // editor is, and the same object on every render. The static-components
@@ -181,6 +190,7 @@ export function EditorContainer(props: Props) {
     onSessionConnection,
     collaboration,
     runtimeEnabled = true,
+    lite,
     treeView = false,
   } = props;
   const [editor] = useLexicalComposerContext();
@@ -260,12 +270,14 @@ export function EditorContainer(props: Props) {
         <TableHoverActionsV2Plugin />
         <RuntimePlugins
           runtimeEnabled={runtimeEnabled}
+          lite={lite}
           onSessionConnection={onSessionConnection}
         />
         <NbformatContentPlugin notebook={notebook} />
         <CodeActionMenuPlugin />
         <EditorContextPlugin />
         <TableOfContentsPlugin />
+        <ScrollToTopPlugin />
         <CommentPlugin providerFactory={undefined} />
         {floatingAnchorElem && (
           <>

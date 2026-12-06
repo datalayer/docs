@@ -45,4 +45,5 @@ def test_a_bare_editor_state_reads_as_a_document() -> None:
 def test_plain_text_is_one_block_a_line() -> None:
     text = plain_text(starter_content("My notes"))
     assert text.splitlines()[0] == "My notes"
-    assert "Jupyter cell" in text.splitlines()[1]
+    assert "Excalidraw diagrams" in text.splitlines()[1]
+    assert text.splitlines()[2] == "1. Text Formatting"

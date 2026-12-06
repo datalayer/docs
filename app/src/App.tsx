@@ -21,6 +21,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { buildReactorFromPlugins, configurePlugin } from '@datalayer/reactor';
 import { ReactorSlot, useReactor } from '@datalayer/reactor/react';
+import { Button } from '@primer/react';
+import { HomeIcon } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
 import {
   AppearancePlugin,
@@ -31,12 +33,14 @@ import { PluginsManagerPlugin } from '@datalayer/reactor-manager';
 import { CommandsPlugin } from '@datalayer/reactor-commands';
 import {
   DocsPlugin,
+  closeDoc,
   docById,
   docId,
   openDoc,
   useDocEntries,
   useOpenDoc,
 } from '../../src/plugin';
+import { FrontPage } from './FrontPage';
 
 const BACKEND_URL: string = __DOCS_BACKEND_URL__ || window.location.origin;
 const DOCS_ROUTE = '/documents';
@@ -75,12 +79,32 @@ function useAddressBar(): void {
 const createReactor = () =>
   buildReactorFromPlugins([
     configurePlugin(ShellPlugin, { defaultView: 'docs', allowNone: false }),
-    configurePlugin(DocsPlugin, { backendUrl: BACKEND_URL }),
+    // The cells run on a kernel in the browser (Pyodide): no server to start.
+    configurePlugin(DocsPlugin, { backendUrl: BACKEND_URL, browserKernel: true }),
     PluginsManagerPlugin,
     CommandsPlugin,
     ThemePlugin,
     AppearancePlugin,
   ]);
+
+/** Back to the front page, while a document is open (as Decks and Cells). */
+function HomeButton() {
+  const open = useOpenDoc();
+  if (!open) {
+    return null;
+  }
+  return (
+    <Button size="small" leadingVisual={HomeIcon} onClick={() => closeDoc()}>
+      Home
+    </Button>
+  );
+}
+
+/** The open document, or the front page while none is. */
+function MainSlot() {
+  const open = useOpenDoc();
+  return open ? <ReactorSlot slot="main" /> : <FrontPage />;
+}
 
 export default function App() {
   const reactor = useMemo(createReactor, []);
@@ -104,6 +128,7 @@ export default function App() {
       >
         <Box sx={{ fontWeight: 'bold' }}>Datalayer Docs</Box>
         <Box sx={{ flex: 1 }} />
+        <HomeButton />
         <ReactorSlot slot="header" />
       </Box>
       <Box
@@ -122,6 +147,13 @@ export default function App() {
             borderRight: ['none', 'none', '1px solid'],
             borderBottom: ['1px solid', '1px solid', 'none'],
             borderColor: 'border.default',
+            // Beside the page, the sidebar stays in view and scrolls on its own.
+            position: ['static', 'static', 'sticky'],
+            top: 0,
+            alignSelf: ['stretch', 'stretch', 'flex-start'],
+            height: ['auto', 'auto', '100dvh'],
+            overflowY: ['visible', 'visible', 'auto'],
+            overscrollBehavior: 'contain',
             px: 3,
             py: 2,
           }}
@@ -132,7 +164,7 @@ export default function App() {
           as="main"
           sx={{ flex: '1 1 auto', minWidth: 0, px: [3, 3, 4], py: [3, 3, 4] }}
         >
-          <ReactorSlot slot="main" />
+          <MainSlot />
         </Box>
       </Box>
     </>

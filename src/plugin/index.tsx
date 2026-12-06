@@ -40,6 +40,7 @@ import {
   beginNewDoc,
   closeDoc,
   configureDocsBackend,
+  configureDocsKernel,
   docById,
   docId,
   getDocsState,
@@ -119,6 +120,8 @@ export type DocsPluginConfig = {
   dialogSlot: string;
   /** The Reactor backend serving `/documents`, or none for a catalog-only host. */
   backendUrl?: string;
+  /** Run the documents' cells on a kernel in the browser (Pyodide) rather than a server's. */
+  browserKernel: boolean;
   /** Whether to contribute a "Docs" view to the shell's selector. */
   shellView: boolean;
   /** Its place in the selector. */
@@ -133,7 +136,7 @@ export const DocsPlugin = definePlugin<
   ReactorReactOutput
 >({
   name: DOCS_PLUGIN_NAME,
-  version: '0.0.1',
+  version: '1.0.0',
   displayName: 'Docs',
   description:
     'Rich documents with live Jupyter cells: list them, open one, make a new one.',
@@ -145,6 +148,7 @@ export const DocsPlugin = definePlugin<
     slot: 'main',
     dialogSlot: 'root',
     backendUrl: undefined,
+    browserKernel: false,
     shellView: true,
     shellViewOrder: 30,
     keybindings: {
@@ -324,6 +328,7 @@ export const DocsPlugin = definePlugin<
     // Configured here rather than in `register`: the platform builds every
     // startup plugin before it registers any, and the fetch needs the address.
     configureDocsBackend(config.backendUrl);
+    configureDocsKernel(config.browserKernel);
     void loadDocsFromBackend();
     return {
       components: [

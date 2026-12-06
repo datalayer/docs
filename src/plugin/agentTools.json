@@ -1,6 +1,6 @@
 {
   "id": "docs",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "name": "Docs",
   "description": "Read and write documents \u2014 rich text with live Jupyter cells \u2014 and drive the docs plugin on the person's screen: list them, open one, start a new one.",
   "plugin": "@datalayer/docs",

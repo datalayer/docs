@@ -10,8 +10,8 @@ import type { HeadingTagType } from '@lexical/rich-text';
 import type { NodeKey } from 'lexical';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { TableOfContentsPlugin as LexicalTableOfContentsPlugin } from '@lexical/react/LexicalTableOfContentsPlugin';
-import { NavList, Text, Tooltip } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { IconButton, NavList, Text, Tooltip } from '@primer/react';
+import { Box, Card } from '@datalayer/primer-addons';
 import { ListUnorderedIcon, XIcon } from '@primer/octicons-react';
 
 export type TocCollapsePosition =
@@ -181,21 +181,20 @@ function TableOfContentsList({
   }, [tableOfContents, editor]);
 
   return (
-    <Box
+    // A framed panel: primer-addons' Card, which wears the theme's corner,
+    // ground and border in every theme and colour mode.
+    <Card
+      border
+      shadow="none"
+      variant="default"
       sx={{
         position: 'fixed',
         ...getFloatingPosition(collapsePosition),
-        width: '220px',
-        maxHeight: '300px',
+        width: '240px',
+        maxHeight: '320px',
         overflowY: 'auto',
         overflowX: 'hidden',
         zIndex: 20,
-        bg: 'var(--bgColor-default)',
-        border: '1px solid',
-        borderColor: 'var(--borderColor-default)',
-        borderRadius: 2,
-        boxShadow:
-          'var(--shadow-resting-small, 0 1px 1px 0 #1f23280f, 0 1px 3px 0 #1f23280f)',
         p: 2,
       }}
     >
@@ -207,40 +206,14 @@ function TableOfContentsList({
           mb: 2,
         }}
       >
-        <Text
-          sx={{
-            fontSize: 1,
-            fontWeight: 'bold',
-            color: 'var(--fgColor-default)',
-          }}
-        >
-          Table of Contents
-        </Text>
-        <Box
-          as="button"
-          type="button"
-          onClick={onClose}
+        <Text sx={{ fontSize: 1, fontWeight: 'bold' }}>Table of Contents</Text>
+        <IconButton
+          icon={XIcon}
+          size="small"
+          variant="invisible"
           aria-label="Close table of contents"
-          title="Close"
-          sx={{
-            appearance: 'none',
-            border: '1px solid',
-            borderColor: 'var(--borderColor-default)',
-            borderRadius: 1,
-            bg: 'var(--bgColor-default)',
-            color: 'var(--fgColor-default)',
-            width: '24px',
-            height: '24px',
-            p: 0,
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            '&:hover': { bg: 'var(--bgColor-muted)' },
-          }}
-        >
-          <XIcon size={12} />
-        </Box>
+          onClick={onClose}
+        />
       </Box>
       {/*
         A table of contents is navigation, so it is Primer's `NavList`: the
@@ -271,7 +244,7 @@ function TableOfContentsList({
           );
         })}
       </NavList>
-    </Box>
+    </Card>
   );
 }
 

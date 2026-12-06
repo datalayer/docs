@@ -91,6 +91,10 @@ def read_document(value: Any, fallback_title: str = "") -> tuple[str, dict[str, 
     return (title if isinstance(title, str) and title else fallback_title), content
 
 
+#: The element nodes that sit in a line of text rather than make a block.
+INLINE_TYPES = frozenset({"linebreak", "link", "autolink", "tab", "hashtag", "mention", "equation"})
+
+
 def plain_text(content: dict[str, Any]) -> str:
     """The text of a Lexical state, one block a line, as a reader would skim it."""
     lines: list[str] = []
@@ -102,9 +106,14 @@ def plain_text(content: dict[str, Any]) -> str:
             return "\n"
         return "".join(inline(child) for child in node.get("children") or [] if isinstance(child, dict))
 
+    def is_inline(node: dict[str, Any]) -> bool:
+        return isinstance(node.get("text"), str) or node.get("type") in INLINE_TYPES
+
     def block(node: dict[str, Any]) -> None:
         children = [child for child in node.get("children") or [] if isinstance(child, dict)]
-        if children and all("children" in child and "text" not in child for child in children):
+        # Blocks, unless one of them is inline: a block without children (a rule,
+        # an embed, a cell's output) is still a block, and has no text.
+        if children and not any(is_inline(child) for child in children):
             for child in children:
                 block(child)
             return

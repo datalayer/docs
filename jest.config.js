@@ -24,6 +24,7 @@ const esModules = [
   '@datalayer/reactor',
   // ESM; resolved through the workspace link locally, installed in CI.
   '@datalayer/primer-addons',
+  '@datalayer/jupyter-react',
   '@codemirror',
   '@toon-format',
   '@jupyterlab',

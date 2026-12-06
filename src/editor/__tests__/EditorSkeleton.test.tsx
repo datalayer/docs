@@ -45,6 +45,7 @@ jest.mock('../../plugins', () => ({
   FloatingLinkEditorPlugin: nullComponent,
   FloatingTextFormatToolbarPlugin: nullComponent,
   NbformatContentPlugin: nullComponent,
+  ScrollToTopPlugin: nullComponent,
   TableActionMenuPlugin: nullComponent,
   TableCellResizerPlugin: nullComponent,
   TableHoverActionsV2Plugin: nullComponent,

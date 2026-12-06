@@ -1,0 +1,200 @@
+/**
+ * @jest-environment jsdom
+ */
+/*
+ * Copyright (c) 2021-Present Datalayer, Inc.
+ *
+ * MIT License
+ */
+
+/**
+ * The plugin, driven the way a shell drives it: built into a platform,
+ * started, and then asked what it registered and told to run its commands.
+ */
+
+import {
+  AgentTools,
+  buildReactorFromPlugins,
+  configurePlugin,
+} from '@datalayer/reactor';
+import {
+  DOCS_COMMANDS,
+  DOCS_DATA_COMMANDS,
+  DOCS_PLUGIN_NAME,
+  DocsPlugin,
+  ShellView,
+  type DocsPluginConfig,
+} from '..';
+import {
+  docById,
+  getDocsState,
+  listDocs,
+  openDoc,
+  plainText,
+  registerDocs,
+  resetDocsState,
+  slugify,
+  starterContent,
+} from '../store';
+import agentTools from '../agentTools.json';
+
+type Output = { components: Array<{ id: string; slot: string }> };
+
+const startReactor = async (config: Partial<DocsPluginConfig> = {}) => {
+  const reactor = buildReactorFromPlugins([
+    configurePlugin(DocsPlugin, config),
+  ]);
+  reactor.start();
+  await reactor.whenReady();
+  return reactor;
+};
+
+beforeEach(() => {
+  resetDocsState();
+  registerDocs([
+    {
+      collection: 'tests',
+      slug: 'one',
+      title: 'One',
+      content: starterContent('One'),
+    },
+  ]);
+});
+
+describe('DocsPlugin', () => {
+  it('renders its list, view and dialog in the configured slots', async () => {
+    const reactor = await startReactor({
+      listSlot: 'left',
+      slot: 'centre',
+      dialogSlot: 'top',
+    });
+    const output = reactor.getOutput<Output>(DOCS_PLUGIN_NAME);
+    expect(output?.components.map(c => [c.id, c.slot])).toEqual([
+      ['docs-list', 'left'],
+      ['docs-view', 'centre'],
+      ['docs-dialogs', 'top'],
+    ]);
+  });
+
+  it('joins the shell view selector, unless told not to', async () => {
+    const withView = await startReactor();
+    expect(withView.getContributions(ShellView).map(c => c.value)).toEqual([
+      { id: 'docs', title: 'Docs', order: 30 },
+    ]);
+    const without = await startReactor({ shellView: false });
+    expect(without.getContributions(ShellView)).toEqual([]);
+  });
+
+  it('registers every command, and declares them as agent tools', async () => {
+    const reactor = await startReactor();
+    const commands = reactor
+      .listCommands()
+      .filter(c => c.plugin === DOCS_PLUGIN_NAME);
+    expect(commands.map(c => c.id).sort()).toEqual(
+      [
+        ...Object.values(DOCS_COMMANDS),
+        ...Object.values(DOCS_DATA_COMMANDS),
+      ].sort(),
+    );
+    const [bundle] = reactor.getContributions(AgentTools).map(c => c.value);
+    expect(bundle.commands.map(c => c.command)).toEqual(
+      agentTools.commands.map(c => c.command),
+    );
+    for (const { command } of agentTools.commands) {
+      expect(commands.map(c => c.id)).toContain(command);
+    }
+  });
+
+  it('opens, lists and starts documents from the commands', async () => {
+    const reactor = await startReactor();
+    expect(await reactor.executeCommand(DOCS_COMMANDS.open, {})).toMatchObject({
+      ok: false,
+    });
+    expect(
+      await reactor.executeCommand(DOCS_COMMANDS.open, { id: 'tests/one' }),
+    ).toEqual({
+      ok: true,
+      id: 'tests/one',
+    });
+    expect(getDocsState().selected).toBe('tests/one');
+    await reactor.executeCommand(DOCS_COMMANDS.list);
+    expect(getDocsState().selected).toBeUndefined();
+    await reactor.executeCommand(DOCS_COMMANDS.create);
+    expect(getDocsState().creating).toBe(true);
+  });
+
+  it('reads, creates, replaces and deletes documents as data', async () => {
+    const reactor = await startReactor();
+    const read = await reactor.executeCommand<
+      { id: string },
+      { title: string; text: string }
+    >(DOCS_DATA_COMMANDS.getDoc, { id: 'tests/one' });
+    expect(read.title).toBe('One');
+    expect(read.text.split('\n')[0]).toBe('One');
+    const created = await reactor.executeCommand(DOCS_DATA_COMMANDS.createDoc, {
+      slug: 'two',
+      title: 'Two',
+    });
+    expect(created).toEqual({
+      id: 'two',
+      collection: '',
+      slug: 'two',
+      title: 'Two',
+    });
+    expect(getDocsState().selected).toBe('two');
+    await expect(
+      reactor.executeCommand(DOCS_DATA_COMMANDS.createDoc, {
+        slug: 'two',
+        title: 'Two',
+      }),
+    ).rejects.toThrow('already');
+    await reactor.executeCommand(DOCS_DATA_COMMANDS.updateDoc, {
+      id: 'two',
+      content: starterContent('Changed'),
+    });
+    expect(plainText(docById('two')!.content).split('\n')[0]).toBe('Changed');
+    await expect(
+      reactor.executeCommand(DOCS_DATA_COMMANDS.updateDoc, {
+        id: 'two',
+        content: { nope: 1 },
+      }),
+    ).rejects.toThrow('root');
+    await reactor.executeCommand(DOCS_DATA_COMMANDS.deleteDoc, { id: 'two' });
+    expect(listDocs().map(d => d.slug)).toEqual(['one']);
+  });
+
+  it('saves through the backend it was given', async () => {
+    const calls: Array<[string, string | undefined]> = [];
+    (globalThis as { fetch?: unknown }).fetch = jest.fn(
+      async (url: string, init?: RequestInit) => {
+        calls.push([url, init?.method]);
+        return {
+          ok: true,
+          status: init?.method === 'DELETE' ? 204 : 200,
+          json: async () => (init?.method ? {} : []),
+          text: async () => '',
+        };
+      },
+    );
+    const reactor = await startReactor({ backendUrl: 'http://docs.test/' });
+    await reactor.executeCommand(DOCS_DATA_COMMANDS.createDoc, {
+      slug: 'three',
+      title: 'Three',
+    });
+    openDoc('three');
+    await reactor.executeCommand(DOCS_DATA_COMMANDS.deleteDoc, { id: 'three' });
+    expect(calls).toEqual([
+      ['http://docs.test/documents', undefined],
+      ['http://docs.test/documents', 'POST'],
+      ['http://docs.test/documents/three', 'DELETE'],
+    ]);
+    delete (globalThis as { fetch?: unknown }).fetch;
+  });
+});
+
+describe('the store', () => {
+  it('makes slugs from titles', () => {
+    expect(slugify('Été 2026: notes!')).toBe('ete-2026-notes');
+    expect(slugify('!!!')).toBe('document');
+  });
+});

@@ -1,0 +1,125 @@
+{
+  "id": "docs",
+  "version": "0.0.1",
+  "name": "Docs",
+  "description": "Read and write documents \u2014 rich text with live Jupyter cells \u2014 and drive the docs plugin on the person's screen: list them, open one, start a new one.",
+  "plugin": "@datalayer/docs",
+  "commands": [
+    {
+      "name": "docs_list_docs",
+      "command": "docs.listDocs",
+      "description": "Every document: id, collection, slug and title. Use the id with the other document tools."
+    },
+    {
+      "name": "docs_get_doc",
+      "command": "docs.getDoc",
+      "description": "One document: its title, its Lexical editor state, and its plain text.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The document id, `collection/slug` or `slug`, as listed by docs_list_docs."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "docs_create_doc",
+      "command": "docs.createDoc",
+      "description": "Create a document under a short slug, optionally in a collection, from a title and, optionally, a Lexical editor state (else the starter document). The result names its id.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "URL-safe name; becomes the address."
+          },
+          "title": {
+            "type": "string",
+            "description": "The document's title."
+          },
+          "content": {
+            "type": "object",
+            "description": "The Lexical editor state, as the editor serializes it: `{root: {type: 'root', children: [...]}}`."
+          },
+          "collection": {
+            "type": "string",
+            "description": "Optional family the document belongs to."
+          }
+        },
+        "required": [
+          "slug",
+          "title"
+        ]
+      }
+    },
+    {
+      "name": "docs_update_doc",
+      "command": "docs.updateDoc",
+      "description": "Replace a document's title and content, by id.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The document id, `collection/slug` or `slug`, as listed by docs_list_docs."
+          },
+          "title": {
+            "type": "string"
+          },
+          "content": {
+            "type": "object",
+            "description": "The Lexical editor state, as the editor serializes it: `{root: {type: 'root', children: [...]}}`."
+          }
+        },
+        "required": [
+          "id",
+          "content"
+        ]
+      }
+    },
+    {
+      "name": "docs_delete_doc",
+      "command": "docs.deleteDoc",
+      "description": "Remove a document by id. Irreversible.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The document id, `collection/slug` or `slug`, as listed by docs_list_docs."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "docs_list",
+      "command": "docs.list",
+      "description": "Close the open document and show the list of documents on the person's screen."
+    },
+    {
+      "name": "docs_open",
+      "command": "docs.open",
+      "description": "Open a document on the person's screen, by id.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The document id, `collection/slug` or `slug`, as listed by docs_list_docs."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    }
+  ]
+}

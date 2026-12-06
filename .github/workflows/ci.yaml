@@ -1,0 +1,75 @@
+# Copyright (c) 2021-Present Datalayer, Inc.
+#
+# MIT License
+
+# Builds and tests both halves on every push and pull request to main: the
+# TypeScript package (lib/, its tests, the tarball check), the interface and
+# the Module Federation container (what a wheel can carry), and the Python
+# package. Every @datalayer dependency comes from npm, so the repository
+# builds on its own. See release.yaml for the same build feeding a release.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  typescript:
+    name: TypeScript, interface and container
+    runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: '--max-old-space-size=8192'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install
+        run: npm install --no-audit --no-fund
+      - name: Build the package (lib/)
+        run: npm run build:lib
+      - name: Test
+        run: npm test -- --ci --maxWorkers=2
+      - name: Check the tarball carries what lib/ imports
+        run: npm run check:pack
+      - name: Build the interface and the container (share/)
+        run: |
+          npm run app:build
+          npm run extension:build
+          test -f share/datalayer/reactor/apps/docs/index.html
+          test -f share/datalayer/reactor/extensions/docs/remoteEntry.js
+
+  python:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.10', '3.12', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[test]"
+      - name: Test
+        run: python -m pytest tests/python -q
+      - name: The command and the entry points
+        run: |
+          docs --help
+          docs about
+          python -c "from datalayer_docs import __version__; print(__version__)"

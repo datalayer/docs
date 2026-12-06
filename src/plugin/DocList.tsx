@@ -1,0 +1,89 @@
+/*
+ * Copyright (c) 2021-Present Datalayer, Inc.
+ *
+ * MIT License
+ */
+
+/**
+ * Every document the catalog knows, grouped by family, with a "New document"
+ * button. Contributed to the host's sidebar slot; it reads the catalog live,
+ * so a document that arrives from the server, a contribution or the dialog is
+ * in the list the moment it is registered.
+ *
+ * @module plugin/DocList
+ */
+
+import type { JSX } from 'react';
+import { useMemo } from 'react';
+import { ActionList, Button, Flash, Text } from '@primer/react';
+import { FileIcon, PlusIcon } from '@primer/octicons-react';
+import { Box } from '@datalayer/primer-addons';
+import {
+  beginNewDoc,
+  docId,
+  openDoc,
+  useDocEntries,
+  useDocsState,
+  type DocEntry,
+} from './store';
+
+export const DocList = (): JSX.Element => {
+  const docs = useDocEntries();
+  const { selected, error } = useDocsState();
+  const families = useMemo(() => {
+    const grouped = new Map<string, DocEntry[]>();
+    for (const doc of docs) {
+      grouped.set(doc.collection, [
+        ...(grouped.get(doc.collection) ?? []),
+        doc,
+      ]);
+    }
+    return [...grouped.entries()];
+  }, [docs]);
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+        <Text sx={{ fontWeight: 'bold', flex: 1 }}>Documents</Text>
+        <Button size="small" leadingVisual={PlusIcon} onClick={beginNewDoc}>
+          New document
+        </Button>
+      </Box>
+      {error && <Flash variant="danger">{error}</Flash>}
+      {docs.length === 0 ? (
+        <Text sx={{ color: 'fg.muted', fontSize: 1 }}>
+          No documents yet. Start one with New document.
+        </Text>
+      ) : (
+        <ActionList>
+          {families.map(([family, members]) => (
+            <ActionList.Group key={family || '-'}>
+              {family && (
+                <ActionList.GroupHeading>{family}</ActionList.GroupHeading>
+              )}
+              {members.map(doc => {
+                const id = docId(doc);
+                return (
+                  <ActionList.Item
+                    key={id}
+                    active={id === selected}
+                    onSelect={() => openDoc(id)}
+                  >
+                    <ActionList.LeadingVisual>
+                      <FileIcon />
+                    </ActionList.LeadingVisual>
+                    {doc.title}
+                    <ActionList.Description variant="block">
+                      {id}
+                    </ActionList.Description>
+                  </ActionList.Item>
+                );
+              })}
+            </ActionList.Group>
+          ))}
+        </ActionList>
+      )}
+    </Box>
+  );
+};
+
+export default DocList;

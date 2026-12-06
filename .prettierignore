@@ -1,0 +1,6 @@
+lib
+dist
+share
+node_modules
+datalayer_docs/jupyter/static
+vendor

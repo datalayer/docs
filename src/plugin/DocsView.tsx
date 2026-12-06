@@ -1,0 +1,105 @@
+/*
+ * Copyright (c) 2021-Present Datalayer, Inc.
+ *
+ * MIT License
+ */
+
+/**
+ * The open document, in the main slot: the package's `Editor`, started from
+ * the document's editor state, saving every change back through the store
+ * (to the backend when the plugin was given one), a moment after typing stops.
+ *
+ * The editor is loaded on first use: importing the plugin does not pull the
+ * whole editor — Lexical, the Jupyter stack, Excalidraw — into a host that
+ * never opens a document.
+ *
+ * @module plugin/DocsView
+ */
+
+import type { JSX } from 'react';
+import { Suspense, lazy, useMemo, useRef } from 'react';
+import { defineExtension, type AnyLexicalExtensionArgument } from 'lexical';
+import { Spinner, Text } from '@primer/react';
+import { Box } from '@datalayer/primer-addons';
+import { docId, replaceDoc, useOpenDoc, type DocContent } from './store';
+
+const Editor = lazy(() => import('../editor/Editor'));
+
+/** How long typing must pause before a change is saved. */
+export const SAVE_DELAY_MS = 800;
+
+/**
+ * An extension that hands every content change to `save`, debounced. A
+ * selection move is not a change: only updates with dirty nodes count.
+ */
+export const createSaveExtension = (
+  save: (content: DocContent) => void,
+  delay = SAVE_DELAY_MS,
+) =>
+  defineExtension({
+    name: '@datalayer/docs/plugin/Save',
+    register: editor => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const unregister = editor.registerUpdateListener(
+        ({ editorState, dirtyElements, dirtyLeaves }) => {
+          if (dirtyElements.size === 0 && dirtyLeaves.size === 0) {
+            return;
+          }
+          clearTimeout(timer);
+          timer = setTimeout(
+            () => save(editorState.toJSON() as unknown as DocContent),
+            delay,
+          );
+        },
+      );
+      return () => {
+        clearTimeout(timer);
+        unregister();
+      };
+    },
+  });
+
+export const DocsView = (): JSX.Element | null => {
+  const open = useOpenDoc();
+  const id = open ? docId(open) : undefined;
+  // The state the editor starts from is read once per document: a save
+  // rewrites the catalog's copy, and the editor must not be rebuilt for it.
+  const initial = useRef<{ id?: string; state?: string }>({});
+  if (open && initial.current.id !== id) {
+    initial.current = { id, state: JSON.stringify(open.content) };
+  }
+  const extensions = useMemo<AnyLexicalExtensionArgument[]>(
+    () =>
+      id
+        ? [
+            createSaveExtension(content => {
+              void replaceDoc(id, { content }).catch(error =>
+                console.error(`[docs] ${id} was not saved`, error),
+              );
+            }),
+          ]
+        : [],
+    [id],
+  );
+  if (!open || !id) {
+    return null;
+  }
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <Text as="h2" sx={{ fontSize: 3, fontWeight: 'bold', m: 0 }}>
+        {open.title}
+      </Text>
+      {/* The editor's own skeleton waits inside it, for a collaborative room. */}
+      <Suspense fallback={<Spinner size="medium" />}>
+        <Editor
+          key={id}
+          id={id}
+          initialEditorState={initial.current.state}
+          extensions={extensions}
+        />
+      </Suspense>
+    </Box>
+  );
+};
+
+export default DocsView;

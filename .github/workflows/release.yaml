@@ -1,0 +1,178 @@
+# Copyright (c) 2021-Present Datalayer, Inc.
+#
+# MIT License
+
+# Publishes the release a tag names: the wheel and sdist of datalayer-docs to
+# PyPI, and @datalayer/docs to npm, with no stored token — both registries
+# trust this workflow file (OIDC trusted publishing, through the `pypi` and
+# `npm` environments). Every copy of the version (datalayer_docs/__version__.py,
+# package.json, the plugin and its agent tools; `make bump-patch` moves them
+# together) must be the one the tag names; a package already published at that
+# version is skipped, so a re-run after a partial upload publishes the rest.
+# See RELEASE.md.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: '--max-old-space-size=8192'
+    outputs:
+      npm: ${{ steps.plan.outputs.npm }}
+      python: ${{ steps.plan.outputs.python }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check the tag names the version every copy carries
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#v}"
+          py_version="$(python -c "import re;print(re.search(r'__version__\s*=\s*\"([^\"]+)\"', open('datalayer_docs/__version__.py').read())[1])")"
+          npm_version="$(node -p "require('./package.json').version")"
+          echo "tag=$tag datalayer-docs=$py_version @datalayer/docs=$npm_version"
+          test "$tag" = "$py_version"
+          test "$tag" = "$npm_version"
+          python dev/bump_version.py patch --dry-run >/dev/null
+
+      - name: Find what is not published yet
+        id: plan
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          if npm view "@datalayer/docs@$version" version >/dev/null 2>&1; then
+            echo "npm: @datalayer/docs@$version is already published, skipping"
+            echo "npm=" >> "$GITHUB_OUTPUT"
+          else
+            echo "npm=yes" >> "$GITHUB_OUTPUT"
+          fi
+          status="$(curl -sL -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/datalayer-docs/$version/json")"
+          if [ "$status" = "200" ]; then
+            echo "PyPI: datalayer-docs $version is already published, skipping"
+            echo "python=" >> "$GITHUB_OUTPUT"
+          else
+            echo "python=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and test the TypeScript package
+        if: steps.plan.outputs.npm != '' || steps.plan.outputs.python != ''
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+          npm run build:lib
+          npm test -- --ci --maxWorkers=2
+          npm run check:pack
+
+      - name: Build the interface and the container (what the wheel carries)
+        if: steps.plan.outputs.python != ''
+        run: |
+          set -euo pipefail
+          npm run app:build
+          npm run extension:build
+          test -f share/datalayer/reactor/apps/docs/index.html
+          test -f share/datalayer/reactor/extensions/docs/remoteEntry.js
+
+      - name: Pack the npm package
+        if: steps.plan.outputs.npm != ''
+        run: |
+          mkdir -p dist-npm
+          npm pack --pack-destination dist-npm
+          ls -la dist-npm
+
+      - name: Build the Python package
+        if: steps.plan.outputs.python != ''
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip build
+          python -m pip install -e ".[test]"
+          python -m pytest tests/python -q
+          python -m build --sdist --wheel --outdir dist-py .
+          ls -la dist-py
+
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.npm != ''
+        with:
+          name: npm
+          path: dist-npm/*.tgz
+
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.python != ''
+        with:
+          name: python
+          path: dist-py/*
+
+  pypi:
+    needs: build
+    if: needs.build.outputs.python != ''
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
+
+  npm:
+    needs: build
+    if: needs.build.outputs.npm != ''
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@^11.5.1 && npm --version
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm
+          path: dist
+      # "./": npm reads a bare "dist/x.tgz" as the GitHub shorthand github:dist/x.tgz.
+      - run: npm publish ./dist/*.tgz --provenance --access public
+
+  release:
+    name: GitHub release
+    needs: [build, pypi, npm]
+    if: always() && needs.build.result == 'success' && needs.pypi.result != 'failure' && needs.npm.result != 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Create the release with generated notes
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && exit 0
+          gh release create "$GITHUB_REF_NAME" --title "Release $version" --generate-notes \
+            --notes "- [PyPI datalayer-docs](https://pypi.org/project/datalayer-docs/$version/)
+          - [npm @datalayer/docs](https://www.npmjs.com/package/@datalayer/docs/v/$version)"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

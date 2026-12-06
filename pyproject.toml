@@ -1,0 +1,106 @@
+# Copyright (c) 2021-Present Datalayer, Inc.
+#
+# MIT License
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "datalayer_docs"
+dynamic = ["version"]
+description = "Datalayer Docs: rich documents with live Jupyter cells, served with their Reactor interface by one command, and the `datalayer docs` command"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+classifiers = [
+    "Framework :: Jupyter",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+# The reactor's PluginManifest is what the `datalayer.cli` entry point hands
+# the Datalayer CLI, as datalayer_decks and datalayer_cells do; its host
+# (FastAPI, uvicorn) is `datalayer docs serve`'s.
+dependencies = [
+  "datalayer_reactor>=1.5.1",
+  "fastapi>=0.115.0",
+  "pydantic>=2.8.0",
+  "typer>=0.12",
+  "uvicorn>=0.30.0",
+]
+
+[project.optional-dependencies]
+# The Jupyter server extension (formerly jupyter_lexical): the editor and its
+# examples at /datalayer_docs, against the server's kernels.
+jupyter = ["jupyter_server>=2.10,<3", "jupyterlab_server>=2"]
+test = [
+  "pytest>=8",
+  "httpx>=0.27",
+  "jupyter_server>=2.10,<3",
+  "jupyterlab_server>=2",
+  "pytest-jupyter[server]>=0.7",
+]
+
+[project.urls]
+Homepage = "https://github.com/datalayer/docs"
+
+# The command on its own: `docs ls`.
+[project.scripts]
+docs = "datalayer_docs.cli:main"
+
+# The same group inside the Datalayer CLI: `datalayer docs serve`.
+[project.entry-points."datalayer.cli"]
+docs = "datalayer_docs.cli:plugin"
+
+# Installing this distribution beside any Reactor host publishes the docs
+# extension: its routes join that host, and its frontend appears in that
+# host's shell.
+[project.entry-points."datalayer.reactor.extensions"]
+docs = "datalayer_docs.extension:extension"
+
+# The version lives in datalayer_docs/__version__.py; dev/bump_version.py
+# moves it and every package.json copy together (`make bump-patch`).
+[tool.hatch.version]
+path = "datalayer_docs/__version__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["datalayer_docs"]
+# The built halves are git-ignored, and hatch leaves ignored files out
+# unless they are declared as build artifacts.
+artifacts = [
+  "datalayer_docs/jupyter/static",
+  "share/datalayer/reactor/apps/docs",
+  "share/datalayer/reactor/extensions/docs",
+]
+
+# The JavaScript halves are built into share/ when the wheel is built and
+# asked for; see hatch_build.py.
+[tool.hatch.build.hooks.custom]
+path = "hatch_build.py"
+
+# The built interface and container travel under the `share/` convention the
+# reactor reads: `find_ui` and `find_extension_frontend`.
+[tool.hatch.build.targets.wheel.shared-data]
+"share/datalayer/reactor/apps/docs" = "share/datalayer/reactor/apps/docs"
+"share/datalayer/reactor/extensions/docs" = "share/datalayer/reactor/extensions/docs"
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "datalayer_docs",
+  "tests/python",
+  "hatch_build.py",
+  "README.md",
+  "LICENSE",
+  "pyproject.toml",
+]
+artifacts = [
+  "share/datalayer/reactor/apps/docs",
+  "share/datalayer/reactor/extensions/docs",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/python"]

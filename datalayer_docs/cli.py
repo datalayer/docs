@@ -1,0 +1,338 @@
+# Copyright (c) 2021-Present Datalayer, Inc.
+#
+# MIT License
+
+"""``datalayer docs``: the docs command group, and the ``docs`` script.
+
+Two doors to the same commands. Installed beside the Datalayer CLI, this
+distribution advertises a plugin under the ``datalayer.cli`` entry-point group
+and the ``datalayer`` command gains a ``docs`` group. On its own, ``docs``
+runs the same group.
+
+    datalayer docs serve               # the API and the interface, one origin
+    datalayer docs serve notes.lexical # load and open one document file
+    datalayer docs new notes.lexical   # the starter document, as a file
+    datalayer docs new research/notes  # ... or in the store
+    datalayer docs ls                  # what the store holds
+    datalayer docs show <id>           # one document, as JSON
+    datalayer docs text <id|file>      # its plain text
+    datalayer docs delete <id>
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import tempfile
+import webbrowser
+from pathlib import Path
+from typing import Any, Optional
+
+import typer
+from reactor import PluginManifest
+
+from .__version__ import __version__
+from .commands import starter_content
+from .storage import DocNotFound, DocStore, InvalidDocId, plain_text, read_document, split_id
+
+app = typer.Typer(
+    name="docs",
+    help="Serve, create, list and read documents: rich text with live Jupyter cells.",
+    no_args_is_help=True,
+)
+
+DEFAULT_PORT = 8798
+_SLUG_CHARACTER = re.compile(r"[^a-z0-9._-]+")
+#: The suffixes of a document file: a bare Lexical editor state, or a stored document.
+FILE_SUFFIXES = (".lexical", ".json")
+
+
+def _store(docs_dir: Optional[Path]) -> DocStore:
+    return DocStore(docs_dir)
+
+
+def _file_slug(path: Path) -> str:
+    """A filename as the same conservative address the store accepts."""
+    slug = _SLUG_CHARACTER.sub("-", path.stem.lower()).strip("-._")
+    return (slug or "document")[:64]
+
+
+def _title_of(name: str) -> str:
+    """`q3-notes` → `Q3 notes`: a document named after its file or slug."""
+    words = re.split(r"[-_.\s]+", name.strip())
+    said = " ".join(word for word in words if word)
+    return (said[:1].upper() + said[1:]) or "Untitled document"
+
+
+def _load_file(path: Path) -> tuple[str, dict[str, Any]]:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError(f"Could not read {path}: {error}") from error
+    return read_document(value, _title_of(path.stem))
+
+
+@app.command()
+def serve(
+    document: Optional[Path] = typer.Argument(
+        None, exists=True, dir_okay=False, readable=True, resolve_path=True, help="A document file to open."
+    ),
+    port: int = typer.Option(DEFAULT_PORT, help="Port to listen on."),
+    host: str = typer.Option("127.0.0.1", help="Interface to bind."),
+    docs_dir: Optional[Path] = typer.Option(
+        None, "--docs-dir", help="Where documents are stored (else $DATALAYER_DOCS_DIR, else ~/.datalayer/docs)."
+    ),
+    ui: bool = typer.Option(True, "--ui/--no-ui", help="Serve the built interface at /."),
+    open_browser: bool = typer.Option(True, "--open/--no-open", help="Open the interface in a browser."),
+    reload: bool = typer.Option(False, "--reload", help="Reload on code changes (development)."),
+) -> None:
+    """Serve the documents API and interface, optionally opening one document file."""
+    from reactor.host import run_reactor_host
+
+    from .host import create_app, ui_directory
+
+    if ui and ui_directory() is None:
+        typer.secho(
+            "The interface has not been built: only the API will be served.\n"
+            "Build it with `make build-app` in the datalayer_docs checkout, or install a wheel that carries it.",
+            fg=typer.colors.YELLOW,
+            err=True,
+        )
+        ui = False
+
+    loaded: tuple[str, dict[str, Any]] | None = None
+    if document is not None:
+        try:
+            loaded = _load_file(document)
+        except ValueError as error:
+            raise typer.BadParameter(str(error), param_hint="DOCUMENT") from error
+
+    # A file is copied to an ephemeral store unless a persistent one was
+    # chosen: `serve notes.lexical` does not quietly write ~/.datalayer/docs.
+    temporary: tempfile.TemporaryDirectory[str] | None = None
+    selected_dir = docs_dir
+    if loaded is not None and selected_dir is None:
+        temporary = tempfile.TemporaryDirectory(prefix="datalayer-docs-")
+        selected_dir = Path(temporary.name)
+    try:
+        path = ""
+        if loaded is not None:
+            assert selected_dir is not None and document is not None
+            slug = _file_slug(document)
+            DocStore(selected_dir).put("local", slug, *loaded)
+            path = f"documents/local/{slug}"
+        application = create_app(with_ui=ui, docs_dir=selected_dir)
+        url = f"http://{host}:{port}/{path}"
+        typer.secho(f"Datalayer Docs on {url}", fg=typer.colors.GREEN, err=True)
+        if open_browser and ui:
+            try:
+                webbrowser.open(url)
+            except Exception:  # noqa: BLE001 — a headless machine has no browser to open
+                pass
+        run_reactor_host(application, host=host, port=port, reload=reload)
+    finally:
+        if temporary is not None:
+            temporary.cleanup()
+
+
+@app.command()
+def new(
+    document: str = typer.Argument(
+        ..., help="A file (a name ending in .lexical or .json), or a document id in the store (`collection/slug` or `slug`)."
+    ),
+    title: Optional[str] = typer.Option(None, "--title", help="Its title (else made from its name)."),
+    docs_dir: Optional[Path] = typer.Option(None, "--docs-dir"),
+) -> None:
+    """Create the document New document creates in the interface: a file, or a document in the store.
+
+    An existing one is refused.
+    """
+    if document.endswith(FILE_SUFFIXES):
+        path = Path(document)
+        if path.exists():
+            typer.secho(f"{path} exists already.", fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=1)
+        said = title or _title_of(path.stem)
+        content = starter_content(said)
+        # A .lexical file is the bare editor state, as the VS Code and desktop editors read it.
+        value: Any = content if path.suffix == ".lexical" else {"title": said, "content": content}
+        path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        typer.echo(f"Created {path}. Open it with `datalayer docs serve {path}`.")
+        return
+    store = _store(docs_dir)
+    try:
+        collection, slug = split_id(document)
+    except InvalidDocId:
+        typer.secho(f"{document} is not a document id: `collection/slug` or `slug`.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from None
+    try:
+        store.get(document)
+    except DocNotFound:
+        pass
+    else:
+        typer.secho(f"There is a document {document} already.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+    said = title or _title_of(slug)
+    record = store.put(collection, slug, said, starter_content(said))
+    typer.echo(f"Created {record.id} in {store.path(record.id)}. Open it with `datalayer docs serve`.")
+
+
+@app.command("ls")
+def list_docs(
+    docs_dir: Optional[Path] = typer.Option(None, "--docs-dir"),
+    as_json: bool = typer.Option(False, "--json", help="Machine-readable output."),
+) -> None:
+    """The documents in the store, one per line."""
+    store = _store(docs_dir)
+    records = store.list()
+    if as_json:
+        typer.echo(json.dumps([r.to_dict() for r in records], indent=2))
+        return
+    if not records:
+        typer.echo(f"No documents in {store.directory}. Make one with `datalayer docs new`, or an agent.")
+        return
+    from rich.console import Console
+    from rich.table import Table
+
+    table = Table(box=None, header_style="bold", pad_edge=False)
+    table.add_column("Document", style="cyan", no_wrap=True)
+    table.add_column("Title")
+    table.add_column("Location", style="dim", overflow="fold")
+    for record in records:
+        table.add_row(record.id, record.title, str(store.path(record.id)))
+    Console().print(table)
+
+
+@app.command()
+def show(
+    doc_id: str = typer.Argument(..., help="The document id, `collection/slug` or `slug`."),
+    docs_dir: Optional[Path] = typer.Option(None, "--docs-dir"),
+) -> None:
+    """One document, as JSON."""
+    try:
+        record = _store(docs_dir).get(doc_id)
+    except (DocNotFound, InvalidDocId):
+        typer.secho(f"There is no document {doc_id}.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from None
+    typer.echo(json.dumps(record.to_dict(), indent=2))
+
+
+@app.command()
+def text(
+    document: str = typer.Argument(..., help="A document id in the store, or a document file."),
+    docs_dir: Optional[Path] = typer.Option(None, "--docs-dir"),
+) -> None:
+    """A document's plain text, one block a line."""
+    if document.endswith(FILE_SUFFIXES) and Path(document).is_file():
+        try:
+            _, content = _load_file(Path(document))
+        except ValueError as error:
+            typer.secho(str(error), fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=1) from None
+    else:
+        try:
+            content = _store(docs_dir).get(document).content
+        except (DocNotFound, InvalidDocId):
+            typer.secho(f"There is no document {document}.", fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=1) from None
+    typer.echo(plain_text(content))
+
+
+@app.command()
+def delete(
+    doc_id: str = typer.Argument(..., help="The document id, `collection/slug` or `slug`."),
+    docs_dir: Optional[Path] = typer.Option(None, "--docs-dir"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask."),
+) -> None:
+    """Delete a document.
+
+    Irreversible.
+    """
+    store = _store(docs_dir)
+    try:
+        store.get(doc_id)
+    except (DocNotFound, InvalidDocId):
+        typer.secho(f"There is no document {doc_id}.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from None
+    if not yes and not typer.confirm(f"Delete {doc_id}?"):
+        raise typer.Exit(code=1)
+    store.delete(doc_id)
+    typer.echo(f"Deleted {doc_id}.")
+
+
+#: What `docs about` says: what Docs is, what it does here, where to read more.
+ABOUT_LINES: tuple[tuple[str, str], ...] = (
+    ("📄", "Rich documents built on Lexical: headings, lists, tables, equations, diagrams, images and video."),
+    ("🪐", "Live Jupyter cells inside the text: run code on a kernel and keep its outputs in the document."),
+    ("🧩", "A Reactor plugin: the same documents open in any Reactor shell, Datalayer's included."),
+    ("🤖", "Agent tools: list, read, write and open documents, from the browser or a server."),
+)
+#: The commands `docs about` points at first.
+ABOUT_COMMANDS: tuple[tuple[str, str], ...] = (
+    ("datalayer docs serve [DOCUMENT]", "the documents in your browser"),
+    ("datalayer docs new DOCUMENT", "the starter document, as New document makes it"),
+    ("datalayer docs ls", "the documents of the store"),
+    ("datalayer docs text DOCUMENT", "a document's plain text"),
+)
+ABOUT_LINK = "https://github.com/datalayer/docs"
+
+
+@app.command()
+def about() -> None:
+    """What Docs is, and its version."""
+    from rich.console import Console
+    from rich.padding import Padding
+    from rich.table import Table
+
+    console = Console()
+    points = Table.grid(padding=(0, 2))
+    points.add_column(no_wrap=True)
+    points.add_column()
+    for emoji, line in ABOUT_LINES:
+        points.add_row(emoji, line)
+    starts = Table.grid(padding=(0, 2))
+    starts.add_column(style="green", no_wrap=True)
+    starts.add_column(style="dim")
+    for command, what in ABOUT_COMMANDS:
+        starts.add_row(command, what)
+    console.print()
+    console.print(f"[bold]☰ 📄 Datalayer Docs[/bold] [dim]{__version__}[/dim]", highlight=False)
+    console.print()
+    console.print(Padding(points, (0, 0, 0, 2)))
+    console.print()
+    console.print("  [bold]Start with[/bold]")
+    console.print(Padding(starts, (0, 0, 0, 4)))
+    console.print()
+    console.print(f"  📖 [link={ABOUT_LINK}]{ABOUT_LINK}[/link]", highlight=False)
+    console.print()
+
+
+# ── The Datalayer CLI plugin ──────────────────────────────────────────────
+
+#: The identity of the extension, for the reactor that hosts the CLI.
+manifest = PluginManifest(
+    name="docs",
+    version=__version__,
+    description="The `docs` command group: about, new, serve, ls, show, text, delete.",
+    author="Datalayer",
+    tags=["cli", "docs"],
+)
+
+
+class DocsCliExtension:
+    """The plugin: registers the ``docs`` group into the host CLI."""
+
+    def provide_cli(self, cli: "typer.Typer") -> None:
+        cli.add_typer(app, name="docs")
+
+
+def plugin() -> tuple[PluginManifest, DocsCliExtension]:
+    """What the ``datalayer.cli`` entry point resolves to."""
+    return manifest, DocsCliExtension()
+
+
+def main() -> None:
+    """The ``docs`` console script: the same group, on its own."""
+    app()
+
+

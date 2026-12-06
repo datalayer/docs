@@ -1,0 +1,140 @@
+/*
+ * Copyright (c) 2021-Present Datalayer, Inc.
+ *
+ * MIT License
+ */
+
+/**
+ * The Docs shell: the reactor shell plugin, the docs plugin, and the plugins
+ * every Reactor host is better with — the manager, the palette, the theme and
+ * the appearance menu.
+ *
+ * Three slots: `header` for the shell's view selector and the appearance
+ * menu, `sidebar` for the list of documents, `main` for the open one. `root`
+ * is rendered once, for the palette and the "new document" dialog.
+ *
+ * The address and the open document are kept in step: `/documents/<id>`
+ * opens that document (once the server's list has it), and opening one puts
+ * its address in the bar.
+ */
+
+import { useEffect, useMemo, useRef } from 'react';
+import { buildReactorFromPlugins, configurePlugin } from '@datalayer/reactor';
+import { ReactorSlot, useReactor } from '@datalayer/reactor/react';
+import { Box } from '@datalayer/primer-addons';
+import {
+  AppearancePlugin,
+  ThemePlugin,
+} from '@datalayer/primer-addons/lib/reactor';
+import { ShellPlugin } from '@datalayer/reactor-shell';
+import { PluginsManagerPlugin } from '@datalayer/reactor-manager';
+import { CommandsPlugin } from '@datalayer/reactor-commands';
+import {
+  DocsPlugin,
+  docById,
+  docId,
+  openDoc,
+  useDocEntries,
+  useOpenDoc,
+} from '../../src/plugin';
+
+const BACKEND_URL: string = __DOCS_BACKEND_URL__ || window.location.origin;
+const DOCS_ROUTE = '/documents';
+
+/** The document id the address names, if any. */
+const addressedDoc = (): string | undefined => {
+  const path = window.location.pathname.replace(/\/+$/, '');
+  return path.startsWith(`${DOCS_ROUTE}/`)
+    ? path.slice(DOCS_ROUTE.length + 1)
+    : undefined;
+};
+
+function useAddressBar(): void {
+  const entries = useDocEntries();
+  const open = useOpenDoc();
+  const resolved = useRef(false);
+  useEffect(() => {
+    const wanted = addressedDoc();
+    if (!resolved.current && wanted && docById(wanted)) {
+      resolved.current = true;
+      openDoc(wanted);
+    }
+  }, [entries]);
+  useEffect(() => {
+    // `/` rather than `/documents` when nothing is open: that address is the API's.
+    const next = open ? `${DOCS_ROUTE}/${docId(open)}` : '/';
+    if (open || resolved.current) {
+      if (window.location.pathname !== next) {
+        window.history.replaceState(window.history.state, '', next);
+      }
+      resolved.current = true;
+    }
+  }, [open]);
+}
+
+const createReactor = () =>
+  buildReactorFromPlugins([
+    configurePlugin(ShellPlugin, { defaultView: 'docs', allowNone: false }),
+    configurePlugin(DocsPlugin, { backendUrl: BACKEND_URL }),
+    PluginsManagerPlugin,
+    CommandsPlugin,
+    ThemePlugin,
+    AppearancePlugin,
+  ]);
+
+export default function App() {
+  const reactor = useMemo(createReactor, []);
+  useReactor(reactor);
+  useAddressBar();
+  return (
+    <>
+      <ReactorSlot slot="root" />
+      <Box
+        as="header"
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 3,
+          px: 3,
+          py: 2,
+          borderBottom: '1px solid',
+          borderColor: 'border.default',
+          bg: 'canvas.subtle',
+        }}
+      >
+        <Box sx={{ fontWeight: 'bold' }}>Datalayer Docs</Box>
+        <Box sx={{ flex: 1 }} />
+        <ReactorSlot slot="header" />
+      </Box>
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: ['column', 'column', 'row'],
+          alignItems: 'stretch',
+          minHeight: ['auto', 'auto', 'calc(100dvh - 49px)'],
+        }}
+      >
+        <Box
+          as="aside"
+          sx={{
+            flex: ['0 0 auto', '0 0 auto', '0 0 280px'],
+            minWidth: 0,
+            borderRight: ['none', 'none', '1px solid'],
+            borderBottom: ['1px solid', '1px solid', 'none'],
+            borderColor: 'border.default',
+            px: 3,
+            py: 2,
+          }}
+        >
+          <ReactorSlot slot="sidebar" />
+        </Box>
+        <Box
+          as="main"
+          sx={{ flex: '1 1 auto', minWidth: 0, px: [3, 3, 4], py: [3, 3, 4] }}
+        >
+          <ReactorSlot slot="main" />
+        </Box>
+      </Box>
+    </>
+  );
+}

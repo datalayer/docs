@@ -22,6 +22,8 @@ const esModules = [
   // The tools machinery, an ESM package (6 November 2026), and its plugins
   // (@datalayer/reactor-excalidraw, matched by the same prefix).
   '@datalayer/reactor',
+  // ESM; resolved through the workspace link locally, installed in CI.
+  '@datalayer/primer-addons',
   '@codemirror',
   '@toon-format',
   '@jupyterlab',

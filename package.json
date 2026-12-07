@@ -120,7 +120,7 @@
     "y-websocket": "3.0.0",
     "yjs": "^13.6.24",
     "zod": "^4.0.0",
-    "zustand": "^4.5.0"
+    "zustand": "^4.5.7"
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",

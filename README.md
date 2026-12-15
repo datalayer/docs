@@ -4,6 +4,10 @@
 
 # ☰ 📄 Datalayer Docs
 
+![The Datalayer Docs editor: a heading, a paragraph, a list and an equation are typed, then a Jupyter cell is inserted from the slash menu, run, and its chart stays in the document](https://images.datalayer.io/products/documents/documents-editor.gif)
+
+_Text, lists and equations as you type them, and a Jupyter cell that runs in the document and keeps its chart there._
+
 > Rich documents with live Jupyter cells, for accessible and reproducible data analysis.
 
 Datalayer Docs is a document editor built on [Lexical](https://lexical.dev):

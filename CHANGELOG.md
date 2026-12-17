@@ -2,6 +2,14 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## Unreleased
+
+- A Docs agent in the interface: a chat that lists, reads and writes the
+  documents through the page's own commands. It asks for a Datalayer sign-in
+  (password or API key) and answers through Datalayer AI inference; the rest of
+  the interface needs no account. The plugins manager switches it off and on.
+  `DATALAYER_AI_INFERENCE_URL` points it at another inference service.
+
 ## 1.0.0
 
 - The interface (`docs serve`): a front page (the document artwork, then your

@@ -40,18 +40,26 @@ def create_app(
     *,
     with_ui: bool = True,
     docs_dir: str | os.PathLike[str] | None = None,
+    ai_inference_url: str | None = None,
 ) -> FastAPI:
     """One platform with the docs plugin, the API under ``/documents``, the UI at ``/``.
 
     A product host, not the generic ``reactor`` host: it registers only Docs,
     and scans an application-private extension group, so unrelated extensions
     installed in the same Python environment do not start with it.
+
+    ``ai_inference_url`` is where the interface's agent reaches its model
+    (``$DATALAYER_AI_INFERENCE_URL`` when unset; Datalayer's own beyond that),
+    answered at ``GET /config``.
     """
     platform = PluginPlatform(extension_group="datalayer.docs.extensions")
     plugin = DocsPlugin(DocStore(docs_dir))
     platform.register_plugin(DOCS_PLUGIN_MANIFEST, plugin)
     app = create_reactor_host(platform, title="Datalayer Docs", discover=False)
-    config: dict[str, Any] = {"documents_url": "/documents"}
+    config: dict[str, Any] = {
+        "documents_url": "/documents",
+        "ai_inference_url": ai_inference_url or os.environ.get("DATALAYER_AI_INFERENCE_URL") or None,
+    }
 
     @app.get("/config", tags=["documents"])
     def host_config() -> dict[str, Any]:

@@ -9,6 +9,11 @@
  * every Reactor host is better with — the manager, the palette, the theme and
  * the appearance menu.
  *
+ * The Docs agent is one of the plugins, as in the Decks and Cells shells: a
+ * chat that works on the documents through their own commands, once the person
+ * signs in to Datalayer. The plugins manager, in the sidebar, switches it and
+ * every other plugin off and on.
+ *
  * Three slots: `header` for the shell's view selector and the appearance
  * menu, `sidebar` for the list of documents, `main` for the open one. `root`
  * is rendered once, for the palette and the "new document" dialog.
@@ -31,6 +36,7 @@ import {
 import { ShellPlugin } from '@datalayer/reactor-shell';
 import { PluginsManagerPlugin } from '@datalayer/reactor-manager';
 import { CommandsPlugin } from '@datalayer/reactor-commands';
+import { PageAgentPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
 import {
   DocsPlugin,
   closeDoc,
@@ -40,6 +46,7 @@ import {
   useDocEntries,
   useOpenDoc,
 } from '../../src/plugin';
+import { DOCS_AGENT } from './agent';
 import { FrontPage } from './FrontPage';
 
 const BACKEND_URL: string = __DOCS_BACKEND_URL__ || window.location.origin;
@@ -76,11 +83,21 @@ function useAddressBar(): void {
   }, [open]);
 }
 
-const createReactor = () =>
+/** What the server was started with, as `main.tsx` read it from `/config`. */
+export type DocsHostConfig = {
+  /** The inference service the agent reaches the model at; core's own when unsaid. */
+  aiInferenceUrl?: string;
+};
+
+const createReactor = (config: DocsHostConfig) =>
   buildReactorFromPlugins([
     configurePlugin(ShellPlugin, { defaultView: 'docs', allowNone: false }),
     // The cells run on a kernel in the browser (Pyodide): no server to start.
     configurePlugin(DocsPlugin, { backendUrl: BACKEND_URL, browserKernel: true }),
+    configurePlugin(PageAgentPlugin, {
+      agent: DOCS_AGENT,
+      inferenceUrl: config.aiInferenceUrl,
+    }),
     PluginsManagerPlugin,
     CommandsPlugin,
     ThemePlugin,
@@ -106,8 +123,10 @@ function MainSlot() {
   return open ? <ReactorSlot slot="main" /> : <FrontPage />;
 }
 
-export default function App() {
-  const reactor = useMemo(createReactor, []);
+export default function App({ config = {} }: { config?: DocsHostConfig }) {
+  // Built once: the configuration is what the page was started with.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const reactor = useMemo(() => createReactor(config), []);
   useReactor(reactor);
   useAddressBar();
   return (

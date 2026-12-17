@@ -11,7 +11,7 @@ import { setReactorSharedModules } from '@datalayer/reactor';
 import * as ReactorReact from '@datalayer/reactor/react';
 import { ScrollbarStyles, ThemedProvider, useThemeStore } from '@datalayer/primer-addons';
 import '../../style/index.css';
-import App from './App';
+import App, { type DocsHostConfig } from './App';
 
 /**
  * What an extension installed beside the server may borrow from this shell:
@@ -40,14 +40,37 @@ function applyDefaultTheme() {
   window.localStorage.setItem(DEFAULT_THEME_APPLIED, 'metal-dark');
 }
 
+const BACKEND_URL: string = __DOCS_BACKEND_URL__ || window.location.origin;
+
+/**
+ * Where the inference service is, as the server was started: asked before the
+ * first render, because the reactor is built once. A server with no answer
+ * (a static preview) means the default, not a broken page.
+ */
+async function hostConfig(): Promise<DocsHostConfig> {
+  try {
+    const response = await fetch(`${BACKEND_URL}/config`, {
+      headers: { Accept: 'application/json' },
+    });
+    const body = (await response.json()) as { ai_inference_url?: unknown };
+    return typeof body.ai_inference_url === 'string'
+      ? { aiInferenceUrl: body.ai_inference_url }
+      : {};
+  } catch {
+    return {};
+  }
+}
+
 applyDefaultTheme();
 
-createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <ThemedProvider useStore={useThemeStore}>
-      {/* primer-addons' discreet scrollbar, for every element of the page. */}
-      <ScrollbarStyles global />
-      <App />
-    </ThemedProvider>
-  </React.StrictMode>,
+void hostConfig().then(config =>
+  createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <ThemedProvider useStore={useThemeStore}>
+        {/* primer-addons' discreet scrollbar, for every element of the page. */}
+        <ScrollbarStyles global />
+        <App config={config} />
+      </ThemedProvider>
+    </React.StrictMode>,
+  ),
 );

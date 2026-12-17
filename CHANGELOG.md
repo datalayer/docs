@@ -2,7 +2,7 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
-## Unreleased
+## 1.0.1
 
 - A Docs agent in the interface: a chat that lists, reads and writes the
   documents through the page's own commands. It asks for a Datalayer sign-in

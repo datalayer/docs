@@ -9,7 +9,11 @@ import { createRoot } from 'react-dom/client';
 import * as Reactor from '@datalayer/reactor';
 import { setReactorSharedModules } from '@datalayer/reactor';
 import * as ReactorReact from '@datalayer/reactor/react';
-import { ScrollbarStyles, ThemedProvider, useThemeStore } from '@datalayer/primer-addons';
+import {
+  ScrollbarStyles,
+  ThemedProvider,
+  useThemeStore,
+} from '@datalayer/primer-addons';
 import '../../style/index.css';
 import App, { type DocsHostConfig } from './App';
 
@@ -51,6 +55,8 @@ async function hostConfig(): Promise<DocsHostConfig> {
   try {
     const response = await fetch(`${BACKEND_URL}/config`, {
       headers: { Accept: 'application/json' },
+      // The page waits for this answer: not for one that never comes.
+      signal: AbortSignal.timeout(3000),
     });
     const body = (await response.json()) as { ai_inference_url?: unknown };
     return typeof body.ai_inference_url === 'string'

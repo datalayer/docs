@@ -32,6 +32,7 @@ import {
   openDoc,
   plainText,
   registerDocs,
+  replaceDoc,
   resetDocsState,
   slugify,
   starterContent,
@@ -161,6 +162,32 @@ describe('DocsPlugin', () => {
     ).rejects.toThrow('root');
     await reactor.executeCommand(DOCS_DATA_COMMANDS.deleteDoc, { id: 'two' });
     expect(listDocs().map(d => d.slug)).toEqual(['one']);
+  });
+
+  it('starts the editor again from a command’s change, and drops its late save', async () => {
+    const reactor = await startReactor();
+    const revision = docById('tests/one')!.revision ?? 0;
+    // The editor's own save: the same editor goes on.
+    await replaceDoc(
+      'tests/one',
+      { content: starterContent('Typed') },
+      { revision },
+    );
+    expect(docById('tests/one')!.revision).toBe(revision);
+    const changed = reactor.executeCommand(DOCS_DATA_COMMANDS.updateDoc, {
+      id: 'tests/one',
+      content: starterContent('By the agent'),
+    });
+    // Asked while the change is written, from the content before it.
+    const late = replaceDoc(
+      'tests/one',
+      { content: starterContent('Typed') },
+      { revision },
+    );
+    await Promise.all([changed, late]);
+    const doc = docById('tests/one')!;
+    expect(doc.revision).toBe(revision + 1);
+    expect(plainText(doc.content).split('\n')[0]).toBe('By the agent');
   });
 
   it('saves through the backend it was given', async () => {

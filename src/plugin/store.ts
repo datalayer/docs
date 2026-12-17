@@ -39,6 +39,11 @@ export type DocEntry = {
   content: DocContent;
   /** Where it came from: the host, a contribution, the backend, this session. */
   source?: 'host' | 'contribution' | 'backend' | 'session';
+  /**
+   * How many times its content was replaced by something other than its editor
+   * (a command, an agent): the editor starts again from each one.
+   */
+  revision?: number;
 };
 
 export type DocsState = {
@@ -321,10 +326,37 @@ export const addDoc = async (input: DocInput): Promise<DocEntry> => {
   return entry;
 };
 
-/** Replace a document's title and content, by id, saving it to the backend. */
-export const replaceDoc = async (
+/** The writes of each document, one after the other: the last asked is the last kept. */
+const writes = new Map<string, Promise<unknown>>();
+
+/**
+ * Replace a document's title and content, by id, saving it to the backend.
+ *
+ * The open editor saves with the `revision` it started from. One asked before
+ * the document was replaced would put the old content back: it is dropped.
+ */
+export const replaceDoc = (
   id: string,
   patch: { title?: string; content: DocContent },
+  from?: { revision: number },
+): Promise<DocEntry> => {
+  const write = (writes.get(id) ?? Promise.resolve())
+    .catch(() => undefined)
+    .then(() => writeDoc(id, patch, from));
+  writes.set(id, write);
+  const done = () => {
+    if (writes.get(id) === write) {
+      writes.delete(id);
+    }
+  };
+  write.then(done, done);
+  return write;
+};
+
+const writeDoc = async (
+  id: string,
+  patch: { title?: string; content: DocContent },
+  from?: { revision: number },
 ): Promise<DocEntry> => {
   const current = docById(id);
   if (!current) {
@@ -335,15 +367,21 @@ export const replaceDoc = async (
       '`content` must be a Lexical editor state: an object with a `root`.',
     );
   }
-  const next: DocEntry = {
-    ...current,
+  const revision = current.revision ?? 0;
+  if (from && from.revision !== revision) {
+    return current;
+  }
+  const { revision: _revision, ...kept } = current;
+  const document: DocEntry = {
+    ...kept,
     title: patch.title?.trim() || current.title,
     content: patch.content,
   };
   await request(`/documents/${id}`, {
     method: 'PUT',
-    body: JSON.stringify(next),
+    body: JSON.stringify(document),
   });
+  const next = { ...document, revision: from ? revision : revision + 1 };
   catalog.set(id, next);
   refreshEntries();
   return next;

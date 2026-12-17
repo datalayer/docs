@@ -48,8 +48,8 @@ When asked to change a document: read it, change only what was asked, and
 send the whole content back with \`docs_update_doc\`. Never delete a document
 unless the person asks for it by name.
 
-Never invent a fact, a figure or a quote. A question or a greeting gets an
-ordinary reply and no tool call.`,
+Never invent a fact, a figure or a quote. A greeting, or a question that is not
+about the person's documents, gets an ordinary reply and no tool call.`,
   suggestions: [
     {
       text: 'Write a one-page project brief: the goal, the scope, the milestones and the risks',

@@ -9,7 +9,10 @@
   (`execute_code`). It needs `datalayer_reactor[sandbox]` 1.5.5.
 - Signed in to Datalayer, the page lists your spaces as a tree or a list, and
   opens a document of a space in the editor, saved back to its space.
-- Needs `@datalayer/reactor` 1.5.5.
+- The page wears primer-addons' discreet scrollbar on everything that
+  scrolls; the plugins manager switches it off.
+- Needs `@datalayer/reactor` 1.5.5 and `@datalayer/primer-addons` 1.0.63.
+- Needs Python 3.11: the code sandbox does.
 
 ## 1.0.1
 

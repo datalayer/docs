@@ -33,6 +33,7 @@ import { HomeIcon } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
 import {
   AppearancePlugin,
+  ScrollbarPlugin,
   ThemePlugin,
 } from '@datalayer/primer-addons/lib/reactor';
 import { ShellPlugin } from '@datalayer/reactor-shell';
@@ -114,6 +115,9 @@ const createReactor = (config: DocsHostConfig) =>
     PluginsManagerPlugin,
     CommandsPlugin,
     ThemePlugin,
+    // primer-addons' discreet scrollbar on everything that scrolls; the
+    // plugins manager switches it off for the browser's own.
+    ScrollbarPlugin,
     AppearancePlugin,
   ]);
 

@@ -18,6 +18,7 @@ from typing import Any
 
 from fastapi import FastAPI
 from reactor import PluginPlatform, create_reactor_host, find_ui, mount_reactor_ui
+from reactor.sandbox import LocalCodeSandbox, include_code_sandbox_routes
 
 from .api import build_docs_router
 from .extension import DOCS_PLUGIN_MANIFEST, DocsPlugin
@@ -41,6 +42,7 @@ def create_app(
     with_ui: bool = True,
     docs_dir: str | os.PathLike[str] | None = None,
     ai_inference_url: str | None = None,
+    sandbox: LocalCodeSandbox | None = None,
 ) -> FastAPI:
     """One platform with the docs plugin, the API under ``/documents``, the UI at ``/``.
 
@@ -59,12 +61,17 @@ def create_app(
     config: dict[str, Any] = {
         "documents_url": "/documents",
         "ai_inference_url": ai_inference_url or os.environ.get("DATALAYER_AI_INFERENCE_URL") or None,
+        # The agent's code sandbox, started by `serve` before it listens.
+        "sandbox": sandbox.describe() if sandbox is not None else None,
     }
 
     @app.get("/config", tags=["documents"])
     def host_config() -> dict[str, Any]:
         """What this host was started with, for the interface."""
         return config
+
+    if sandbox is not None:
+        include_code_sandbox_routes(app, sandbox)
 
     ui = ui_directory() if with_ui else None
     app.include_router(build_docs_router(plugin.store, ui / "index.html" if ui else None))

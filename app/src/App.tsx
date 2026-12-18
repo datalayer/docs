@@ -36,7 +36,10 @@ import {
 import { ShellPlugin } from '@datalayer/reactor-shell';
 import { PluginsManagerPlugin } from '@datalayer/reactor-manager';
 import { CommandsPlugin } from '@datalayer/reactor-commands';
-import { PageAgentPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
+import {
+  PageAgentPlugin,
+  type PageAgentSandbox,
+} from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
 import {
   DocsPlugin,
   closeDoc,
@@ -87,6 +90,8 @@ function useAddressBar(): void {
 export type DocsHostConfig = {
   /** The inference service the agent reaches the model at; core's own when unsaid. */
   aiInferenceUrl?: string;
+  /** The code sandbox `docs serve` runs for the agent: a Jupyter kernel in the folder it started in. */
+  sandbox?: PageAgentSandbox;
 };
 
 const createReactor = (config: DocsHostConfig) =>
@@ -97,6 +102,7 @@ const createReactor = (config: DocsHostConfig) =>
     configurePlugin(PageAgentPlugin, {
       agent: DOCS_AGENT,
       inferenceUrl: config.aiInferenceUrl,
+      sandbox: config.sandbox,
     }),
     PluginsManagerPlugin,
     CommandsPlugin,

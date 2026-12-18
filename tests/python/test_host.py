@@ -28,6 +28,7 @@ def test_the_plugin_is_registered_once_and_the_api_uses_its_store(tmp_path: Path
     assert client.get("/config").json() == {
         "documents_url": "/documents",
         "ai_inference_url": "https://inference.test",
+        "sandbox": None,
     }
     plugin = platform.implementation_of("docs")
     assert plugin is not None and Path(plugin.store.directory) == tmp_path

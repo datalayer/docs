@@ -86,8 +86,13 @@ def serve(
     open_browser: bool = typer.Option(True, "--open/--no-open", help="Open the interface in a browser."),
     reload: bool = typer.Option(False, "--reload", help="Reload on code changes (development)."),
 ) -> None:
-    """Serve the documents API and interface, optionally opening one document file."""
+    """Serve the documents API and interface, optionally opening one document file.
+
+    The agent beside the documents gets a code sandbox: a Jupyter kernel on
+    this machine, working in the folder the command runs in.
+    """
     from reactor.host import run_reactor_host
+    from reactor.sandbox import serving_sandbox
 
     from .host import create_app, ui_directory
 
@@ -121,15 +126,17 @@ def serve(
             slug = _file_slug(document)
             DocStore(selected_dir).put("local", slug, *loaded)
             path = f"documents/local/{slug}"
-        application = create_app(with_ui=ui, docs_dir=selected_dir)
         url = f"http://{host}:{port}/{path}"
-        typer.secho(f"Datalayer Docs on {url}", fg=typer.colors.GREEN, err=True)
-        if open_browser and ui:
-            try:
-                webbrowser.open(url)
-            except Exception:  # noqa: BLE001 — a headless machine has no browser to open
-                pass
-        run_reactor_host(application, host=host, port=port, reload=reload)
+        # Before the host listens: a sandbox that cannot start ends the command.
+        with serving_sandbox(host) as sandbox:
+            application = create_app(with_ui=ui, docs_dir=selected_dir, sandbox=sandbox)
+            typer.secho(f"Datalayer Docs on {url}", fg=typer.colors.GREEN, err=True)
+            if open_browser and ui:
+                try:
+                    webbrowser.open(url)
+                except Exception:  # noqa: BLE001 — a headless machine has no browser to open
+                    pass
+            run_reactor_host(application, host=host, port=port, reload=reload)
     finally:
         if temporary is not None:
             temporary.cleanup()

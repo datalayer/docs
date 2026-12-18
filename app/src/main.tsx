@@ -15,6 +15,7 @@ import {
   useThemeStore,
 } from '@datalayer/primer-addons';
 import '../../style/index.css';
+import { readPageAgentSandbox } from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
 import App, { type DocsHostConfig } from './App';
 
 /**
@@ -52,19 +53,25 @@ const BACKEND_URL: string = __DOCS_BACKEND_URL__ || window.location.origin;
  * (a static preview) means the default, not a broken page.
  */
 async function hostConfig(): Promise<DocsHostConfig> {
+  let body: { ai_inference_url?: unknown; sandbox?: unknown };
   try {
     const response = await fetch(`${BACKEND_URL}/config`, {
       headers: { Accept: 'application/json' },
       // The page waits for this answer: not for one that never comes.
       signal: AbortSignal.timeout(3000),
     });
-    const body = (await response.json()) as { ai_inference_url?: unknown };
-    return typeof body.ai_inference_url === 'string'
-      ? { aiInferenceUrl: body.ai_inference_url }
-      : {};
+    body = (await response.json()) as typeof body;
   } catch {
     return {};
   }
+  return {
+    ...(typeof body.ai_inference_url === 'string'
+      ? { aiInferenceUrl: body.ai_inference_url }
+      : {}),
+    // The agent's code sandbox, which `docs serve` runs: a description this
+    // page cannot read fails here, said, rather than leaving the agent without it.
+    sandbox: readPageAgentSandbox(body.sandbox),
+  };
 }
 
 applyDefaultTheme();

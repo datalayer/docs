@@ -2,6 +2,15 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 1.0.2
+
+- `docs serve` gives its agent a code sandbox: a Jupyter kernel in the folder
+  it serves from, so the agent can read local files and compute
+  (`execute_code`). It needs `datalayer_reactor[sandbox]` 1.5.5.
+- Signed in to Datalayer, the page lists your spaces as a tree or a list, and
+  opens a document of a space in the editor, saved back to its space.
+- Needs `@datalayer/reactor` 1.5.5.
+
 ## 1.0.1
 
 - A Docs agent in the interface: a chat that lists, reads and writes the

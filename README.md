@@ -92,7 +92,7 @@ const reactor = buildReactorFromPlugins([
 The plugin opens the documents of the reader's Datalayer spaces: it
 contributes an opener for `document` artifacts to the reactor's
 `ArtifactOpeners` (see
-[`@datalayer/reactor-spaces`](https://github.com/datalayer/reactor/tree/main/plugins/spaces)).
+the [Datalayer Spaces plugin](https://datalayer.ai/agentspecs/ui/spaces) of `@datalayer/agent-runtimes`).
 `docs serve` mounts the spaces plugin in its sidebar: once signed in to
 Datalayer, browse your spaces as a tree or a list and open a document; it is
 listed under the space's name, each change is written back to the space, and

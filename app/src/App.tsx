@@ -9,6 +9,13 @@
  * every Reactor host is better with — the manager, the palette, the theme and
  * the appearance menu.
  *
+ * The Docs agent is one of the plugins, as in the Decks and Cells shells: a
+ * chat that works on the documents through their own commands, once the person
+ * signs in to Datalayer. The plugins manager, in the sidebar, switches it and
+ * every other plugin off and on. Signed in, the spaces plugin lists their
+ * spaces in the sidebar, and a document of one opens here; the agent lists
+ * and opens them too, through the spaces plugin's tools.
+ *
  * Three slots: `header` for the shell's view selector and the appearance
  * menu, `sidebar` for the list of documents, `main` for the open one. `root`
  * is rendered once, for the palette and the "new document" dialog.
@@ -26,11 +33,17 @@ import { HomeIcon } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
 import {
   AppearancePlugin,
+  ScrollbarPlugin,
   ThemePlugin,
 } from '@datalayer/primer-addons/lib/reactor';
 import { ShellPlugin } from '@datalayer/reactor-shell';
 import { PluginsManagerPlugin } from '@datalayer/reactor-manager';
 import { CommandsPlugin } from '@datalayer/reactor-commands';
+import { SpacesPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/spaces';
+import {
+  PageAgentPlugin,
+  type PageAgentSandbox,
+} from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
 import {
   DocsPlugin,
   closeDoc,
@@ -40,6 +53,7 @@ import {
   useDocEntries,
   useOpenDoc,
 } from '../../src/plugin';
+import { DOCS_AGENT } from './agent';
 import { FrontPage } from './FrontPage';
 
 const BACKEND_URL: string = __DOCS_BACKEND_URL__ || window.location.origin;
@@ -76,14 +90,34 @@ function useAddressBar(): void {
   }, [open]);
 }
 
-const createReactor = () =>
+/** What the server was started with, as `main.tsx` read it from `/config`. */
+export type DocsHostConfig = {
+  /** The inference service the agent reaches the model at; core's own when unsaid. */
+  aiInferenceUrl?: string;
+  /** The code sandbox `docs serve` runs for the agent: a Jupyter kernel in the folder it started in. */
+  sandbox?: PageAgentSandbox;
+};
+
+const createReactor = (config: DocsHostConfig) =>
   buildReactorFromPlugins([
     configurePlugin(ShellPlugin, { defaultView: 'docs', allowNone: false }),
     // The cells run on a kernel in the browser (Pyodide): no server to start.
     configurePlugin(DocsPlugin, { backendUrl: BACKEND_URL, browserKernel: true }),
+    configurePlugin(PageAgentPlugin, {
+      agent: DOCS_AGENT,
+      inferenceUrl: config.aiInferenceUrl,
+      sandbox: config.sandbox,
+    }),
+    // The reader's Datalayer spaces, under the list of documents: a tree or
+    // a list of what each holds, and a document of a space opened here —
+    // saved back to it — once they sign in (the same session as the agent's).
+    SpacesPlugin,
     PluginsManagerPlugin,
     CommandsPlugin,
     ThemePlugin,
+    // primer-addons' discreet scrollbar on everything that scrolls; the
+    // plugins manager switches it off for the browser's own.
+    ScrollbarPlugin,
     AppearancePlugin,
   ]);
 
@@ -106,8 +140,10 @@ function MainSlot() {
   return open ? <ReactorSlot slot="main" /> : <FrontPage />;
 }
 
-export default function App() {
-  const reactor = useMemo(createReactor, []);
+export default function App({ config = {} }: { config?: DocsHostConfig }) {
+  // Built once: the configuration is what the page was started with.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const reactor = useMemo(() => createReactor(config), []);
   useReactor(reactor);
   useAddressBar();
   return (
@@ -166,6 +202,21 @@ export default function App() {
         >
           <MainSlot />
         </Box>
+        {/* Where the agent's chat docks when "Sidebar panel" is picked in its
+            header (agent-runtimes' PAGE_AGENT_SIDEBAR_ATTRIBUTE): empty, and
+            so of no width, until then; the page makes room for it. */}
+        <Box
+          as="aside"
+          data-page-agent-sidebar=""
+          sx={{
+            flex: '0 0 auto',
+            display: 'flex',
+            position: ['static', 'static', 'sticky'],
+            top: 0,
+            alignSelf: ['stretch', 'stretch', 'flex-start'],
+            height: ['auto', 'auto', '100dvh'],
+          }}
+        />
       </Box>
     </>
   );

@@ -2,6 +2,45 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 1.0.3
+
+- Scrollbars are styled by the page's scrollbar plugin alone
+  (`ScrollbarPlugin`, in `docs serve`): the editor and its code blocks no
+  longer carry primer-addons' scrollbar styles themselves, so switching the
+  plugin off gives the browser's scrollbars back everywhere. A host that
+  embeds the editor styles scrollbars itself.
+- The agent's chat in `docs serve` chooses how it is shown from its header,
+  signed in or not: full-height, floating, draggable, assistant, or docked as
+  a sidebar panel beside the page, which makes room for it
+  (`@datalayer/agent-runtimes` 1.13.58).
+- New document starts from the starter or from an example: Meeting notes,
+  Project brief or Research report, copied under the title typed. The
+  sidebar and the `docs serve` front page list the examples; `docs.createDoc`
+  and its agent tool take an optional `example` id (an unknown one is
+  refused), and `docs.new` opens the dialog on one.
+
+## 1.0.2
+
+- `docs serve` gives its agent a code sandbox: a Jupyter kernel in the folder
+  it serves from, so the agent can read local files and compute
+  (`execute_code`). It needs `datalayer_reactor[sandbox]` 1.5.5.
+- Signed in to Datalayer, the page lists your spaces as a tree or a list, and
+  opens a document of a space in the editor, saved back to its space.
+- The page wears primer-addons' discreet scrollbar on everything that
+  scrolls; the plugins manager switches it off.
+- Needs `@datalayer/reactor` 1.5.5 and `@datalayer/primer-addons` 1.0.63.
+- Needs Python 3.11: the code sandbox does.
+
+## 1.0.1
+
+- A Docs agent in the interface: a chat that lists, reads and writes the
+  documents through the page's own commands. It asks for a Datalayer sign-in
+  (password or API key) and answers through Datalayer AI inference; the rest of
+  the interface needs no account. The plugins manager switches it off and on.
+  `DATALAYER_AI_INFERENCE_URL` points it at another inference service.
+- A document changed by a command while it is open is read again by its editor,
+  which used to save its older content over the change.
+
 ## 1.0.0
 
 - The interface (`docs serve`): a front page (the document artwork, then your

@@ -22,12 +22,22 @@
  * Where documents come from is not the plugin's business: a host registers
  * them (`registerDocs`), another plugin contributes them (`DocCatalog`), or a
  * backend lists them (`backendUrl`, which is also where they are saved).
+ * And it opens the documents of the reader's spaces: it contributes an opener
+ * for `document` artifacts to the reactor's `ArtifactOpeners` point, which
+ * the spaces plugin hands an artifact to; every change is saved back to the
+ * space.
  *
  * @module plugin
  */
 
 import type { JSX } from 'react';
-import { AgentTools, contribution, definePlugin } from '@datalayer/reactor';
+import {
+  AgentTools,
+  ArtifactOpeners,
+  contribution,
+  definePlugin,
+  type ArtifactOpener,
+} from '@datalayer/reactor';
 import type { ReactorReactOutput } from '@datalayer/reactor/react';
 import { DocList } from './DocList';
 import { DocsView } from './DocsView';
@@ -36,6 +46,7 @@ import { DocCatalog, ShellView } from './points';
 import { DOCS_COMMANDS, DOCS_DATA_COMMANDS } from './commands';
 import { DOCS_AGENT_TOOLS } from './agentTools';
 import {
+  DOC_EXAMPLES,
   addDoc,
   beginNewDoc,
   closeDoc,
@@ -48,6 +59,7 @@ import {
   listDocs,
   loadDocsFromBackend,
   openDoc,
+  openSpaceDoc,
   plainText,
   removeDoc,
   replaceDoc,
@@ -56,6 +68,16 @@ import {
 } from './store';
 
 export const DOCS_PLUGIN_NAME = '@datalayer/docs';
+
+/** What the docs plugin opens of a space: its documents, saved back as they change. */
+export const DOCS_ARTIFACT_OPENER: ArtifactOpener = {
+  types: ['document'],
+  label: 'Open in Docs',
+  octicon: 'note',
+  open: async request => {
+    await openSpaceDoc(request);
+  },
+};
 
 /** What a document is to an agent choosing one. */
 export type DocSummary = {
@@ -74,6 +96,20 @@ export const docSummary = (entry: DocEntry): DocSummary => ({
 
 const textOf = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() ? value.trim() : undefined;
+
+/** The example asked for, by id, or none; anything else than an id is refused. */
+const exampleOf = (value: unknown): string | undefined => {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  const id = textOf(value);
+  if (!id) {
+    throw new Error(
+      `\`example\` must be the id of an example: ${DOC_EXAMPLES.map(example => example.id).join(', ')}.`,
+    );
+  }
+  return id;
+};
 
 const idOf = (argument: { id?: unknown } | undefined): string => {
   const id = textOf(argument?.id);
@@ -136,7 +172,7 @@ export const DocsPlugin = definePlugin<
   ReactorReactOutput
 >({
   name: DOCS_PLUGIN_NAME,
-  version: '1.0.0',
+  version: '1.0.3',
   displayName: 'Docs',
   description:
     'Rich documents with live Jupyter cells: list them, open one, make a new one.',
@@ -160,7 +196,11 @@ export const DocsPlugin = definePlugin<
     },
   },
   contributionPoints: [DocCatalog],
-  contributes: [contribution(AgentTools, DOCS_AGENT_TOOLS, { id: 'docs' })],
+  contributes: [
+    contribution(AgentTools, DOCS_AGENT_TOOLS, { id: 'docs' }),
+    // The documents of a space, opened here: see `openSpaceDoc`.
+    contribution(ArtifactOpeners, DOCS_ARTIFACT_OPENER, { id: 'docs' }),
+  ],
   register: ({ config, registerCommand }) => {
     const undo = [
       registerCommand<void, Outcome>({
@@ -175,14 +215,22 @@ export const DocsPlugin = definePlugin<
           return { ok: true, docs: listDocs().map(docSummary) };
         },
       }),
-      registerCommand({
+      registerCommand<{ example?: string } | undefined, Outcome>({
         id: DOCS_COMMANDS.create,
         name: 'New document',
-        description: 'Start a document from a title',
+        description:
+          'Start a document from a title, from the starter or an example',
         category: 'Docs',
         emoji: '✨',
         keybinding: config.keybindings.create || undefined,
-        execute: beginNewDoc,
+        execute: argument => {
+          try {
+            beginNewDoc(exampleOf(argument?.example));
+          } catch (error) {
+            return { ok: false, error: (error as Error).message };
+          }
+          return { ok: true };
+        },
       }),
       registerCommand<{ id?: string } | undefined, Outcome>({
         id: DOCS_COMMANDS.open,
@@ -255,6 +303,7 @@ export const DocsPlugin = definePlugin<
             title?: string;
             collection?: string;
             content?: unknown;
+            example?: string;
           }
         | undefined,
         DocSummary
@@ -262,7 +311,7 @@ export const DocsPlugin = definePlugin<
         id: DOCS_DATA_COMMANDS.createDoc,
         name: 'Create a document',
         description:
-          'A document under a slug, from a title and content, opened',
+          'A document under a slug, from a title and content or an example, opened',
         category: 'Docs',
         execute: async argument => {
           const slug = textOf(argument?.slug);
@@ -275,6 +324,7 @@ export const DocsPlugin = definePlugin<
               title: textOf(argument?.title) ?? slug,
               collection: textOf(argument?.collection),
               content: contentOf(argument?.content),
+              example: exampleOf(argument?.example),
             }),
           );
         },

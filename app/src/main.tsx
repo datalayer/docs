@@ -9,9 +9,10 @@ import { createRoot } from 'react-dom/client';
 import * as Reactor from '@datalayer/reactor';
 import { setReactorSharedModules } from '@datalayer/reactor';
 import * as ReactorReact from '@datalayer/reactor/react';
-import { ScrollbarStyles, ThemedProvider, useThemeStore } from '@datalayer/primer-addons';
+import { ThemedProvider, useThemeStore } from '@datalayer/primer-addons';
 import '../../style/index.css';
-import App from './App';
+import { readPageAgentSandbox } from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
+import App, { type DocsHostConfig } from './App';
 
 /**
  * What an extension installed beside the server may borrow from this shell:
@@ -40,14 +41,43 @@ function applyDefaultTheme() {
   window.localStorage.setItem(DEFAULT_THEME_APPLIED, 'metal-dark');
 }
 
+const BACKEND_URL: string = __DOCS_BACKEND_URL__ || window.location.origin;
+
+/**
+ * Where the inference service is, as the server was started: asked before the
+ * first render, because the reactor is built once. A server with no answer
+ * (a static preview) means the default, not a broken page.
+ */
+async function hostConfig(): Promise<DocsHostConfig> {
+  let body: { ai_inference_url?: unknown; sandbox?: unknown };
+  try {
+    const response = await fetch(`${BACKEND_URL}/config`, {
+      headers: { Accept: 'application/json' },
+      // The page waits for this answer: not for one that never comes.
+      signal: AbortSignal.timeout(3000),
+    });
+    body = (await response.json()) as typeof body;
+  } catch {
+    return {};
+  }
+  return {
+    ...(typeof body.ai_inference_url === 'string'
+      ? { aiInferenceUrl: body.ai_inference_url }
+      : {}),
+    // The agent's code sandbox, which `docs serve` runs: a description this
+    // page cannot read fails here, said, rather than leaving the agent without it.
+    sandbox: readPageAgentSandbox(body.sandbox),
+  };
+}
+
 applyDefaultTheme();
 
-createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <ThemedProvider useStore={useThemeStore}>
-      {/* primer-addons' discreet scrollbar, for every element of the page. */}
-      <ScrollbarStyles global />
-      <App />
-    </ThemedProvider>
-  </React.StrictMode>,
+void hostConfig().then(config =>
+  createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <ThemedProvider useStore={useThemeStore}>
+        <App config={config} />
+      </ThemedProvider>
+    </React.StrictMode>,
+  ),
 );

@@ -18,6 +18,37 @@ from datalayer_docs.storage import DocStore
 runner = CliRunner()
 
 
+class _Kernel:
+    """A stand-in for the Jupyter kernel `serve` starts: nothing runs."""
+
+    stopped = 0
+
+    def start(self) -> None: ...
+
+    def stop(self) -> None:
+        _Kernel.stopped += 1
+
+    def run_code(self, code: str, timeout: float) -> object:
+        from types import SimpleNamespace
+
+        return SimpleNamespace(
+            execution_ok=True, execution_error=None, code_error=None, interrupted=False,
+            success=True, stdout="", stderr="", results=[],
+        )
+
+
+def no_kernel(monkeypatch) -> None:
+    """``serve`` starts its agent's sandbox on a stand-in kernel, not a Jupyter server."""
+    import reactor.sandbox as sandbox
+
+    real = sandbox.start_local_sandbox
+    monkeypatch.setattr(
+        sandbox,
+        "start_local_sandbox",
+        lambda root, *, host, factory=None: real(root, host=host, factory=lambda _root: _Kernel()),
+    )
+
+
 def test_new_list_show_text_delete(tmp_path: Path) -> None:
     created = runner.invoke(app, ["new", "research/notes", "--docs-dir", str(tmp_path)])
     assert created.exit_code == 0, created.output
@@ -63,3 +94,27 @@ def test_about_prints_the_version() -> None:
 
     about = runner.invoke(app, ["about"]).output
     assert __version__ in about and "Datalayer Docs" in about and "docs serve" in about
+
+
+def test_serve_gives_the_agent_a_sandbox_in_the_folder_it_runs_in(tmp_path: Path, monkeypatch) -> None:
+    from fastapi.testclient import TestClient
+
+    captured: dict = {}
+
+    def run(application, **options) -> None:
+        client = TestClient(application, base_url="http://127.0.0.1:8796")
+        captured["sandbox"] = client.get("/config").json()["sandbox"]
+        captured["ran"] = client.post("/sandbox/execute", json={"code": "print(1)"}).status_code
+
+    no_kernel(monkeypatch)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("reactor.host.run_reactor_host", run)
+    stopped = _Kernel.stopped
+    result = runner.invoke(app, ["serve", "--no-ui", "--no-open", "--docs-dir", str(tmp_path / "store")])
+    assert result.exit_code == 0, result.output
+    assert captured["sandbox"]["root"] == str(tmp_path.resolve())
+    assert captured["sandbox"]["variant"] == "jupyter-server" and captured["ran"] == 200
+    assert _Kernel.stopped == stopped + 1
+
+    refused = runner.invoke(app, ["serve", "--no-ui", "--no-open", "--host", "0.0.0.0"])
+    assert refused.exit_code == 1 and "loopback" in refused.output

@@ -22,7 +22,13 @@ import { defineExtension, type AnyLexicalExtensionArgument } from 'lexical';
 import { Spinner, Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import { LexicalProvider } from '../context/LexicalContext';
-import { docId, replaceDoc, useDocsState, useOpenDoc, type DocContent } from './store';
+import {
+  docId,
+  replaceDoc,
+  useDocsState,
+  useOpenDoc,
+  type DocContent,
+} from './store';
 
 const Editor = lazy(() => import('../editor/Editor'));
 
@@ -64,24 +70,28 @@ export const DocsView = (): JSX.Element | null => {
   const open = useOpenDoc();
   const { browserKernel } = useDocsState();
   const id = open ? docId(open) : undefined;
+  const revision = open?.revision ?? 0;
   // The state the editor starts from is read once per document: a save
   // rewrites the catalog's copy, and the editor must not be rebuilt for it.
-  const initial = useRef<{ id?: string; state?: string }>({});
-  if (open && initial.current.id !== id) {
-    initial.current = { id, state: JSON.stringify(open.content) };
+  // Replaced by a command (an agent's), the document is read again: an editor
+  // still on the old state would save it over the change.
+  const initial = useRef<{ key?: string; state?: string }>({});
+  const key = id ? `${id}@${revision}` : undefined;
+  if (open && initial.current.key !== key) {
+    initial.current = { key, state: JSON.stringify(open.content) };
   }
   const extensions = useMemo<AnyLexicalExtensionArgument[]>(
     () =>
       id
         ? [
             createSaveExtension(content => {
-              void replaceDoc(id, { content }).catch(error =>
+              void replaceDoc(id, { content }, { revision }).catch(error =>
                 console.error(`[docs] ${id} was not saved`, error),
               );
             }),
           ]
         : [],
-    [id],
+    [id, revision],
   );
   if (!open || !id) {
     return null;
@@ -102,7 +112,7 @@ export const DocsView = (): JSX.Element | null => {
       </Text>
       {/* The editor's own skeleton waits inside it, for a collaborative room. */}
       {/* The editor reports itself to the Lexical context (useLexical). */}
-      <LexicalProvider key={id}>
+      <LexicalProvider key={key}>
         <Suspense fallback={<Spinner size="medium" />}>
           <Editor
             id={id}

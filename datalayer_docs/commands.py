@@ -55,6 +55,24 @@ def starter_content(title: str) -> dict[str, Any]:
     return _with_title(starter, title)
 
 
+def doc_examples() -> list[dict[str, Any]]:
+    """The documents a new one can start from as a copy: ``example_documents.json``,
+    the copy of ``src/plugin/exampleDocuments.json`` (a test keeps the two equal).
+    Each is an ``id``, a ``name``, a one-line ``description`` and its ``content``."""
+    return json.loads(resources.files(__package__).joinpath("example_documents.json").read_text(encoding="utf-8"))
+
+
+def example_content(example: str, title: str) -> dict[str, Any]:
+    """A copy of an example's editor state, its title heading saying ``title``.
+    An unknown example is refused, naming those there are."""
+    examples = doc_examples()
+    for candidate in examples:
+        if candidate["id"] == example:
+            return _with_title(candidate["content"], title)
+    known = ", ".join(candidate["id"] for candidate in examples)
+    raise ValueError(f'There is no example "{example}". The examples: {known}.')
+
+
 def _argument(value: Any) -> Mapping[str, Any]:
     """A command's argument as a mapping; JSON text means the object it spells."""
     if value is None:
@@ -72,6 +90,17 @@ def _argument(value: Any) -> Mapping[str, Any]:
 def _text(argument: Mapping[str, Any], key: str) -> str:
     value = argument.get(key)
     return value if isinstance(value, str) else ""
+
+
+def _example_of(argument: Mapping[str, Any]) -> str | None:
+    """The example asked for, by id, or none; anything else than an id is refused."""
+    example = argument.get("example")
+    if example is None:
+        return None
+    if not isinstance(example, str) or not example.strip():
+        known = ", ".join(candidate["id"] for candidate in doc_examples())
+        raise ValueError(f"`example` must be the id of an example: {known}.")
+    return example.strip()
 
 
 def _id_of(argument: Mapping[str, Any]) -> str:
@@ -134,7 +163,13 @@ def register_doc_commands(commands: PluginCommands, store: DocStore) -> None:
         else:
             raise ValueError(f"There is a document {identifier} already.")
         title = _text(values, "title") or slug
-        return doc_summary(store.put(collection, slug, title, _content_of(values) or starter_content(title)))
+        content = _content_of(values)
+        example = _example_of(values)
+        if content is not None and example is not None:
+            raise ValueError("Pass `content` or `example`, not both.")
+        if content is None:
+            content = example_content(example, title) if example is not None else starter_content(title)
+        return doc_summary(store.put(collection, slug, title, content))
 
     def update_doc(argument: Any = None) -> dict[str, Any]:
         values = _argument(argument)
@@ -154,7 +189,7 @@ def register_doc_commands(commands: PluginCommands, store: DocStore) -> None:
     registrations: list[tuple[str, str, str, Any, str]] = [
         (DOCS_DATA_COMMANDS["listDocs"], "List the documents", "Every document in the store: id, title", list_docs, "\U0001f4c4"),
         (DOCS_DATA_COMMANDS["getDoc"], "Read a document", "A document's title, editor state and text, by id", get_doc, ""),
-        (DOCS_DATA_COMMANDS["createDoc"], "Create a document", "A document under a slug, from a title and content", create_doc, "✨"),
+        (DOCS_DATA_COMMANDS["createDoc"], "Create a document", "A document under a slug, from a title and content or an example", create_doc, "✨"),
         (DOCS_DATA_COMMANDS["updateDoc"], "Replace a document", "A document's title and content, by id", update_doc, ""),
         (DOCS_DATA_COMMANDS["deleteDoc"], "Delete a document", "Remove a document by id. Irreversible.", delete_doc, ""),
     ]
@@ -177,7 +212,9 @@ __all__ = [
     "DOCS_DATA_COMMANDS",
     "DOCS_SCREEN_COMMANDS",
     "doc_details",
+    "doc_examples",
     "doc_summary",
+    "example_content",
     "register_doc_commands",
     "starter_content",
 ]

@@ -4,6 +4,11 @@
 
 ## 1.0.3
 
+- Scrollbars are styled by the page's scrollbar plugin alone
+  (`ScrollbarPlugin`, in `docs serve`): the editor and its code blocks no
+  longer carry primer-addons' scrollbar styles themselves, so switching the
+  plugin off gives the browser's scrollbars back everywhere. A host that
+  embeds the editor styles scrollbars itself.
 - The agent's chat in `docs serve` chooses how it is shown from its header,
   signed in or not: full-height, floating, draggable, assistant, or docked as
   a sidebar panel beside the page, which makes room for it

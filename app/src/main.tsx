@@ -9,11 +9,7 @@ import { createRoot } from 'react-dom/client';
 import * as Reactor from '@datalayer/reactor';
 import { setReactorSharedModules } from '@datalayer/reactor';
 import * as ReactorReact from '@datalayer/reactor/react';
-import {
-  ScrollbarStyles,
-  ThemedProvider,
-  useThemeStore,
-} from '@datalayer/primer-addons';
+import { ThemedProvider, useThemeStore } from '@datalayer/primer-addons';
 import '../../style/index.css';
 import { readPageAgentSandbox } from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
 import App, { type DocsHostConfig } from './App';
@@ -80,8 +76,6 @@ void hostConfig().then(config =>
   createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
       <ThemedProvider useStore={useThemeStore}>
-        {/* primer-addons' discreet scrollbar, for every element of the page. */}
-        <ScrollbarStyles global />
         <App config={config} />
       </ThemedProvider>
     </React.StrictMode>,

@@ -22,12 +22,22 @@
  * Where documents come from is not the plugin's business: a host registers
  * them (`registerDocs`), another plugin contributes them (`DocCatalog`), or a
  * backend lists them (`backendUrl`, which is also where they are saved).
+ * And it opens the documents of the reader's spaces: it contributes an opener
+ * for `document` artifacts to the reactor's `ArtifactOpeners` point, which
+ * the spaces plugin hands an artifact to; every change is saved back to the
+ * space.
  *
  * @module plugin
  */
 
 import type { JSX } from 'react';
-import { AgentTools, contribution, definePlugin } from '@datalayer/reactor';
+import {
+  AgentTools,
+  ArtifactOpeners,
+  contribution,
+  definePlugin,
+  type ArtifactOpener,
+} from '@datalayer/reactor';
 import type { ReactorReactOutput } from '@datalayer/reactor/react';
 import { DocList } from './DocList';
 import { DocsView } from './DocsView';
@@ -48,6 +58,7 @@ import {
   listDocs,
   loadDocsFromBackend,
   openDoc,
+  openSpaceDoc,
   plainText,
   removeDoc,
   replaceDoc,
@@ -56,6 +67,16 @@ import {
 } from './store';
 
 export const DOCS_PLUGIN_NAME = '@datalayer/docs';
+
+/** What the docs plugin opens of a space: its documents, saved back as they change. */
+export const DOCS_ARTIFACT_OPENER: ArtifactOpener = {
+  types: ['document'],
+  label: 'Open in Docs',
+  octicon: 'note',
+  open: async request => {
+    await openSpaceDoc(request);
+  },
+};
 
 /** What a document is to an agent choosing one. */
 export type DocSummary = {
@@ -160,7 +181,11 @@ export const DocsPlugin = definePlugin<
     },
   },
   contributionPoints: [DocCatalog],
-  contributes: [contribution(AgentTools, DOCS_AGENT_TOOLS, { id: 'docs' })],
+  contributes: [
+    contribution(AgentTools, DOCS_AGENT_TOOLS, { id: 'docs' }),
+    // The documents of a space, opened here: see `openSpaceDoc`.
+    contribution(ArtifactOpeners, DOCS_ARTIFACT_OPENER, { id: 'docs' }),
+  ],
   register: ({ config, registerCommand }) => {
     const undo = [
       registerCommand<void, Outcome>({

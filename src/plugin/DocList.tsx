@@ -33,10 +33,9 @@ export const DocList = (): JSX.Element => {
   const families = useMemo(() => {
     const grouped = new Map<string, DocEntry[]>();
     for (const doc of docs) {
-      grouped.set(doc.collection, [
-        ...(grouped.get(doc.collection) ?? []),
-        doc,
-      ]);
+      // The documents of a space under its name, the others by family.
+      const family = doc.space ? `From ${doc.space.name}` : doc.collection;
+      grouped.set(family, [...(grouped.get(family) ?? []), doc]);
     }
     return [...grouped.entries()];
   }, [docs]);
@@ -73,7 +72,11 @@ export const DocList = (): JSX.Element => {
                     </ActionList.LeadingVisual>
                     {doc.title}
                     <ActionList.Description variant="block">
-                      {id}
+                      {doc.space
+                        ? doc.space.saves
+                          ? `Saved to ${doc.space.name}`
+                          : 'A copy from your space'
+                        : id}
                     </ActionList.Description>
                   </ActionList.Item>
                 );

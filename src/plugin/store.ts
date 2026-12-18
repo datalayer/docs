@@ -17,11 +17,14 @@
  * backend lists them (`configureDocsBackend` + `loadDocsFromBackend`, which is
  * also where new and changed documents are saved: the `/documents` API of
  * `datalayer docs serve`, or of any Reactor host with `datalayer_docs`).
+ * A document of the reader's spaces, opened here (`openSpaceDoc`), joins the
+ * catalog too, and its changes are written back to its space instead.
  *
  * @module plugin/store
  */
 
 import { useSyncExternalStore } from 'react';
+import type { OpenArtifactRequest } from '@datalayer/reactor';
 import starterDocument from './starterDocument.json';
 
 /** A Lexical editor state, as the editor serializes it: `{ root: {...} }`. */
@@ -37,13 +40,30 @@ export type DocEntry = {
   slug: string;
   title: string;
   content: DocContent;
-  /** Where it came from: the host, a contribution, the backend, this session. */
-  source?: 'host' | 'contribution' | 'backend' | 'session';
+  /**
+   * Where it came from: the host, a contribution, the backend, this session,
+   * or one of the reader's spaces (`space` says which).
+   */
+  source?: 'host' | 'contribution' | 'backend' | 'session' | 'space';
+  /** The space a `space` document came from, and whether a change is saved back to it. */
+  space?: SpaceOrigin;
   /**
    * How many times its content was replaced by something other than its editor
    * (a command, an agent): the editor starts again from each one.
    */
   revision?: number;
+};
+
+/** Where a document opened from a space came from. */
+export type SpaceOrigin = {
+  /** The space's id. */
+  id: string;
+  /** The space's name, for the list. */
+  name: string;
+  /** The document's id in the space. */
+  artifact: string;
+  /** Whether a change is written back to the space; else the document here is a copy. */
+  saves: boolean;
 };
 
 export type DocsState = {
@@ -377,23 +397,97 @@ const writeDoc = async (
     title: patch.title?.trim() || current.title,
     content: patch.content,
   };
-  await request(`/documents/${id}`, {
-    method: 'PUT',
-    body: JSON.stringify(document),
-  });
+  if (current.source === 'space') {
+    // The editor settles what it was given (a code block highlighted, a
+    // node normalized) and hands it back unchanged in content: that is no
+    // change for the space to be told about.
+    if (
+      document.title === current.title &&
+      JSON.stringify(document.content) === JSON.stringify(current.content)
+    ) {
+      return current;
+    }
+    // Its space keeps it; a copy is kept here only.
+    await spaceWriters.get(id)?.(document.content);
+  } else {
+    await request(`/documents/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(document),
+    });
+  }
   const next = { ...document, revision: from ? revision : revision + 1 };
   catalog.set(id, next);
   refreshEntries();
   return next;
 };
 
-/** Remove a document, from the backend too; false when there was none. */
+/**
+ * Remove a document, from the backend too; false when there was none. A
+ * document of a space leaves this list only: the space keeps it.
+ */
 export const removeDoc = async (id: string): Promise<boolean> => {
-  if (!docById(id)) {
+  const current = docById(id);
+  if (!current) {
     return false;
   }
-  await request(`/documents/${id}`, { method: 'DELETE' });
+  if (current.source === 'space') {
+    spaceWriters.delete(id);
+  } else {
+    await request(`/documents/${id}`, { method: 'DELETE' });
+  }
   return unregisterDoc(id);
+};
+
+/** The collection a document of a space is filed under: `space/<artifact id>`. */
+export const SPACE_COLLECTION = 'space';
+
+/** How each document of a space is written back, by id; none for a copy. */
+const spaceWriters = new Map<string, (content: DocContent) => Promise<void>>();
+
+/**
+ * Open a document of the reader's spaces, as the reactor's `ArtifactOpeners`
+ * hands it: read its editor state, add it to the catalog (source `space`),
+ * open it. Every later save writes it back through the request's `write`; a
+ * request without one opens a copy, and the list says so.
+ *
+ * Rejects with a sentence when the content is not a Lexical editor state.
+ */
+export const openSpaceDoc = async (
+  request: OpenArtifactRequest,
+): Promise<DocEntry> => {
+  const content = await request.content.read();
+  if (!isDocContent(content)) {
+    throw new Error(
+      'This document is not a Lexical editor state, so it does not open here.',
+    );
+  }
+  const write = request.content.write;
+  const entry: DocEntry = {
+    collection: SPACE_COLLECTION,
+    slug: slugify(request.id),
+    title: request.name?.trim() || 'Untitled document',
+    content,
+    source: 'space',
+    space: {
+      id: request.location?.id ?? '',
+      name:
+        request.location?.name ?? request.location?.handle ?? 'Your space',
+      artifact: request.id,
+      saves: Boolean(write),
+    },
+  };
+  const id = docId(entry);
+  if (write) {
+    spaceWriters.set(id, next => write(next));
+  } else {
+    spaceWriters.delete(id);
+  }
+  // Opened again, it starts from what the space holds now.
+  const revision = (docById(id)?.revision ?? 0) + 1;
+  catalog.set(id, { ...entry, revision });
+  refreshEntries();
+  set({ selected: id, error: undefined });
+  return entry;
 };
 
 /** The "new document" dialog's submit: a slug from the title, then `addDoc`. */

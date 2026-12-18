@@ -12,7 +12,9 @@
  * The Docs agent is one of the plugins, as in the Decks and Cells shells: a
  * chat that works on the documents through their own commands, once the person
  * signs in to Datalayer. The plugins manager, in the sidebar, switches it and
- * every other plugin off and on.
+ * every other plugin off and on. Signed in, the spaces plugin lists their
+ * spaces in the sidebar, and a document of one opens here; the agent lists
+ * and opens them too, through the spaces plugin's tools.
  *
  * Three slots: `header` for the shell's view selector and the appearance
  * menu, `sidebar` for the list of documents, `main` for the open one. `root`
@@ -36,6 +38,7 @@ import {
 import { ShellPlugin } from '@datalayer/reactor-shell';
 import { PluginsManagerPlugin } from '@datalayer/reactor-manager';
 import { CommandsPlugin } from '@datalayer/reactor-commands';
+import { SpacesPlugin } from '@datalayer/reactor-spaces';
 import {
   PageAgentPlugin,
   type PageAgentSandbox,
@@ -104,6 +107,10 @@ const createReactor = (config: DocsHostConfig) =>
       inferenceUrl: config.aiInferenceUrl,
       sandbox: config.sandbox,
     }),
+    // The reader's Datalayer spaces, under the list of documents: a tree or
+    // a list of what each holds, and a document of a space opened here —
+    // saved back to it — once they sign in (the same session as the agent's).
+    SpacesPlugin,
     PluginsManagerPlugin,
     CommandsPlugin,
     ThemePlugin,

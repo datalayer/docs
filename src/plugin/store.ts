@@ -20,12 +20,16 @@
  * A document of the reader's spaces, opened here (`openSpaceDoc`), joins the
  * catalog too, and its changes are written back to its space instead.
  *
+ * A new document starts from the starter (`starterContent`) or as a copy of
+ * one of the examples (`DOC_EXAMPLES`), which are not in the catalog.
+ *
  * @module plugin/store
  */
 
 import { useSyncExternalStore } from 'react';
 import type { OpenArtifactRequest } from '@datalayer/reactor';
 import starterDocument from './starterDocument.json';
+import exampleDocuments from './exampleDocuments.json';
 
 /** A Lexical editor state, as the editor serializes it: `{ root: {...} }`. */
 export type DocContent = {
@@ -71,6 +75,8 @@ export type DocsState = {
   selected?: string;
   /** Whether the "new document" dialog is on screen. */
   creating: boolean;
+  /** The example the dialog starts from, when it was opened for one; else the starter. */
+  creatingFrom?: string;
   /** Where documents are saved and loaded, when the plugin was given one. */
   backendUrl?: string;
   /** Whether the documents' cells run on a kernel in the browser (Pyodide). */
@@ -151,8 +157,18 @@ export const unregisterDoc = (id: string): boolean => {
 
 export const openDoc = (id: string): void => set({ selected: id });
 export const closeDoc = (): void => set({ selected: undefined });
-export const beginNewDoc = (): void => set({ creating: true });
-export const cancelNewDoc = (): void => set({ creating: false });
+/**
+ * Show the "new document" dialog, starting from an example when one is named
+ * (its id, as `DOC_EXAMPLES` lists it). An unknown example is refused.
+ */
+export const beginNewDoc = (example?: string): void => {
+  if (example !== undefined) {
+    docExample(example);
+  }
+  set({ creating: true, creatingFrom: example });
+};
+export const cancelNewDoc = (): void =>
+  set({ creating: false, creatingFrom: undefined });
 export const configureDocsKernel = (browserKernel: boolean): void =>
   set({ browserKernel });
 export const configureDocsBackend = (backendUrl: string | undefined): void =>
@@ -197,6 +213,39 @@ const withTitle = (value: unknown, title: string): unknown => {
  */
 export const starterContent = (title: string): DocContent =>
   withTitle(starterDocument, title) as DocContent;
+
+/** A document a new one can start from, as a copy: what it is and its content. */
+export type DocExample = {
+  /** What `example` is given as, to the dialog, the command and the agent tool. */
+  id: string;
+  name: string;
+  /** One line on what it holds. */
+  description: string;
+  /** Its editor state; its title heading says `{title}`, the title typed. */
+  content: DocContent;
+};
+
+/**
+ * The example documents: `exampleDocuments.json`, the file the Python half
+ * reads too (`datalayer_docs/example_documents.json`, kept equal by a test).
+ */
+export const DOC_EXAMPLES: readonly DocExample[] =
+  exampleDocuments as unknown as DocExample[];
+
+/** An example by id; an unknown one is refused, naming those there are. */
+export const docExample = (id: string): DocExample => {
+  const example = DOC_EXAMPLES.find(candidate => candidate.id === id);
+  if (!example) {
+    throw new Error(
+      `There is no example "${id}". The examples: ${DOC_EXAMPLES.map(candidate => candidate.id).join(', ')}.`,
+    );
+  }
+  return example;
+};
+
+/** A copy of an example's content, its title heading saying the title given. */
+export const exampleContent = (id: string, title: string): DocContent =>
+  withTitle(docExample(id).content, title) as DocContent;
 
 /** Whether a value is a Lexical editor state: an object with a `root`. */
 export const isDocContent = (value: unknown): value is DocContent =>
@@ -313,7 +362,10 @@ export type DocInput = {
   collection?: string;
   slug: string;
   title: string;
+  /** Its editor state; else the example's, else the starter's. */
   content?: DocContent;
+  /** The example it starts as a copy of, by id; not with `content`. */
+  example?: string;
 };
 
 /** Add a document — to the catalog, and to the backend when there is one — and open it. */
@@ -324,11 +376,19 @@ export const addDoc = async (input: DocInput): Promise<DocEntry> => {
       `"${input.slug}" is not a slug: lowercase letters, digits, - _ . (64 at most).`,
     );
   }
+  if (input.content !== undefined && input.example !== undefined) {
+    throw new Error('Pass `content` or `example`, not both.');
+  }
+  const title = input.title.trim() || slug;
   const entry: DocEntry = {
     collection: input.collection?.trim() ?? '',
     slug,
-    title: input.title.trim() || slug,
-    content: input.content ?? starterContent(input.title.trim() || slug),
+    title,
+    content:
+      input.content ??
+      (input.example !== undefined
+        ? exampleContent(input.example, title)
+        : starterContent(title)),
     source: 'session',
   };
   const id = docId(entry);
@@ -490,16 +550,21 @@ export const openSpaceDoc = async (
   return entry;
 };
 
-/** The "new document" dialog's submit: a slug from the title, then `addDoc`. */
+/**
+ * The "new document" dialog's submit: a slug from the title, then `addDoc`,
+ * from the starter or, when one is named, a copy of an example.
+ */
 export const createDoc = async (input: {
   title: string;
   collection?: string;
+  example?: string;
 }): Promise<DocEntry> => {
   const entry = await addDoc({
     title: input.title,
     collection: input.collection,
     slug: slugify(input.title),
+    example: input.example,
   });
-  set({ creating: false });
+  set({ creating: false, creatingFrom: undefined });
   return entry;
 };

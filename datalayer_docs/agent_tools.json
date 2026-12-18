@@ -1,6 +1,6 @@
 {
   "id": "docs",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "name": "Docs",
   "description": "Read and write documents \u2014 rich text with live Jupyter cells \u2014 and drive the docs plugin on the person's screen: list them, open one, start a new one.",
   "plugin": "@datalayer/docs",
@@ -30,7 +30,7 @@
     {
       "name": "docs_create_doc",
       "command": "docs.createDoc",
-      "description": "Create a document under a short slug, optionally in a collection, from a title and, optionally, a Lexical editor state (else the starter document). The result names its id.",
+      "description": "Create a document under a short slug, optionally in a collection, from a title and, optionally, a Lexical editor state or an example to copy (else the starter document). The result names its id.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -49,6 +49,15 @@
           "collection": {
             "type": "string",
             "description": "Optional family the document belongs to."
+          },
+          "example": {
+            "type": "string",
+            "enum": [
+              "meeting-notes",
+              "project-brief",
+              "research-report"
+            ],
+            "description": "Optional example to start from, by id: the document is a copy of it, its title heading the title given. Not with `content`."
           }
         },
         "required": [

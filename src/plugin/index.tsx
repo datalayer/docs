@@ -46,6 +46,7 @@ import { DocCatalog, ShellView } from './points';
 import { DOCS_COMMANDS, DOCS_DATA_COMMANDS } from './commands';
 import { DOCS_AGENT_TOOLS } from './agentTools';
 import {
+  DOC_EXAMPLES,
   addDoc,
   beginNewDoc,
   closeDoc,
@@ -95,6 +96,20 @@ export const docSummary = (entry: DocEntry): DocSummary => ({
 
 const textOf = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() ? value.trim() : undefined;
+
+/** The example asked for, by id, or none; anything else than an id is refused. */
+const exampleOf = (value: unknown): string | undefined => {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  const id = textOf(value);
+  if (!id) {
+    throw new Error(
+      `\`example\` must be the id of an example: ${DOC_EXAMPLES.map(example => example.id).join(', ')}.`,
+    );
+  }
+  return id;
+};
 
 const idOf = (argument: { id?: unknown } | undefined): string => {
   const id = textOf(argument?.id);
@@ -157,7 +172,7 @@ export const DocsPlugin = definePlugin<
   ReactorReactOutput
 >({
   name: DOCS_PLUGIN_NAME,
-  version: '1.0.2',
+  version: '1.0.3',
   displayName: 'Docs',
   description:
     'Rich documents with live Jupyter cells: list them, open one, make a new one.',
@@ -200,14 +215,22 @@ export const DocsPlugin = definePlugin<
           return { ok: true, docs: listDocs().map(docSummary) };
         },
       }),
-      registerCommand({
+      registerCommand<{ example?: string } | undefined, Outcome>({
         id: DOCS_COMMANDS.create,
         name: 'New document',
-        description: 'Start a document from a title',
+        description:
+          'Start a document from a title, from the starter or an example',
         category: 'Docs',
         emoji: '✨',
         keybinding: config.keybindings.create || undefined,
-        execute: beginNewDoc,
+        execute: argument => {
+          try {
+            beginNewDoc(exampleOf(argument?.example));
+          } catch (error) {
+            return { ok: false, error: (error as Error).message };
+          }
+          return { ok: true };
+        },
       }),
       registerCommand<{ id?: string } | undefined, Outcome>({
         id: DOCS_COMMANDS.open,
@@ -280,6 +303,7 @@ export const DocsPlugin = definePlugin<
             title?: string;
             collection?: string;
             content?: unknown;
+            example?: string;
           }
         | undefined,
         DocSummary
@@ -287,7 +311,7 @@ export const DocsPlugin = definePlugin<
         id: DOCS_DATA_COMMANDS.createDoc,
         name: 'Create a document',
         description:
-          'A document under a slug, from a title and content, opened',
+          'A document under a slug, from a title and content or an example, opened',
         category: 'Docs',
         execute: async argument => {
           const slug = textOf(argument?.slug);
@@ -300,6 +324,7 @@ export const DocsPlugin = definePlugin<
               title: textOf(argument?.title) ?? slug,
               collection: textOf(argument?.collection),
               content: contentOf(argument?.content),
+              example: exampleOf(argument?.example),
             }),
           );
         },

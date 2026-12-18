@@ -2,6 +2,18 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 1.0.3
+
+- The agent's chat in `docs serve` chooses how it is shown from its header,
+  signed in or not: full-height, floating, draggable, assistant, or docked as
+  a sidebar panel beside the page, which makes room for it
+  (`@datalayer/agent-runtimes` 1.13.58).
+- New document starts from the starter or from an example: Meeting notes,
+  Project brief or Research report, copied under the title typed. The
+  sidebar and the `docs serve` front page list the examples; `docs.createDoc`
+  and its agent tool take an optional `example` id (an unknown one is
+  refused), and `docs.new` opens the dialog on one.
+
 ## 1.0.2
 
 - `docs serve` gives its agent a code sandbox: a Jupyter kernel in the folder

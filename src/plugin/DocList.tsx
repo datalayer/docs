@@ -6,8 +6,9 @@
 
 /**
  * Every document the catalog knows, grouped by family, with a "New document"
- * button. Contributed to the host's sidebar slot; it reads the catalog live,
- * so a document that arrives from the server, a contribution or the dialog is
+ * button, then the examples: each opens the dialog to start a copy of it.
+ * Contributed to the host's sidebar slot; it reads the catalog live, so a
+ * document that arrives from the server, a contribution or the dialog is
  * in the list the moment it is registered.
  *
  * @module plugin/DocList
@@ -16,9 +17,10 @@
 import type { JSX } from 'react';
 import { useMemo } from 'react';
 import { ActionList, Button, Flash, Text } from '@primer/react';
-import { FileIcon, PlusIcon } from '@primer/octicons-react';
+import { FileIcon, LightBulbIcon, PlusIcon } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
 import {
+  DOC_EXAMPLES,
   beginNewDoc,
   docId,
   openDoc,
@@ -43,7 +45,11 @@ export const DocList = (): JSX.Element => {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
         <Text sx={{ fontWeight: 'bold', flex: 1 }}>Documents</Text>
-        <Button size="small" leadingVisual={PlusIcon} onClick={beginNewDoc}>
+        <Button
+          size="small"
+          leadingVisual={PlusIcon}
+          onClick={() => beginNewDoc()}
+        >
           New document
         </Button>
       </Box>
@@ -85,6 +91,25 @@ export const DocList = (): JSX.Element => {
           ))}
         </ActionList>
       )}
+      <ActionList aria-label="Examples">
+        <ActionList.Group>
+          <ActionList.GroupHeading>Examples</ActionList.GroupHeading>
+          {DOC_EXAMPLES.map(example => (
+            <ActionList.Item
+              key={example.id}
+              onSelect={() => beginNewDoc(example.id)}
+            >
+              <ActionList.LeadingVisual>
+                <LightBulbIcon />
+              </ActionList.LeadingVisual>
+              {example.name}
+              <ActionList.Description variant="block">
+                {example.description}
+              </ActionList.Description>
+            </ActionList.Item>
+          ))}
+        </ActionList.Group>
+      </ActionList>
     </Box>
   );
 };

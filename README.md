@@ -80,6 +80,16 @@ shell's selector, and commands — `docs.list`, `docs.new`, `docs.open`,
 `docs.createDoc`, `docs.updateDoc`, `docs.deleteDoc` — declared to agents as
 one `AgentTools` bundle (`src/plugin/agentTools.json`).
 
+_New document_ asks for a title, an optional family, and what to start from:
+the starter, a tour of what a document holds, or one of the examples —
+_Meeting notes_, _Project brief_, _Research report_ — copied with the title
+you typed in its title heading. The examples are listed under the documents
+too, and on the `docs serve` front page; choosing one opens _New document_ on
+it. An agent does the same with `docs.createDoc`'s `example` (the example's
+id, as `DOC_EXAMPLES` lists it); an id that is not an example is refused. The
+examples live in `src/plugin/exampleDocuments.json`, which the Python half
+reads too (`datalayer_docs/example_documents.json`, kept equal by a test).
+
 ```tsx
 import { buildReactorFromPlugins, configurePlugin } from '@datalayer/reactor';
 import { DocsPlugin } from '@datalayer/docs/lib/plugin';

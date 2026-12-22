@@ -64,7 +64,7 @@ async function hostConfig(): Promise<DocsHostConfig> {
     ...(typeof body.ai_inference_url === 'string'
       ? { aiInferenceUrl: body.ai_inference_url }
       : {}),
-    // The agent's code sandbox, which `docs serve` runs: a description this
+    // The agent's code sandbox, which `docs server` runs: a description this
     // page cannot read fails here, said, rather than leaving the agent without it.
     sandbox: readPageAgentSandbox(body.sandbox),
   };

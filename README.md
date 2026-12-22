@@ -49,15 +49,15 @@ datalayer docs new research/notes   # ... or in the store (~/.datalayer/docs, or
 datalayer docs ls                   # the documents of the store
 datalayer docs show research/notes  # one document, as JSON
 datalayer docs text research/notes  # its plain text
-datalayer docs serve [notes.lexical] # the API and the interface, one origin (:8798)
+datalayer docs server [notes.lexical] # the API and the interface, one origin (:8798)
 datalayer docs delete research/notes
 ```
 
-`docs serve` hosts a Reactor platform with the docs plugin: the documents API
+`docs server` hosts a Reactor platform with the docs plugin: the documents API
 under `/documents` and, when it has been built (`make build-app`, or a wheel
 that carries it), the interface at `/`.
 
-`docs serve` also gives its agent a code sandbox: a Jupyter kernel on your
+`docs server` also gives its agent a code sandbox: a Jupyter kernel on your
 machine, started before the server listens and stopped with it, whose working
 directory is the folder you ran the command in. The agent's spec declares it
 (`sandboxVariant: 'jupyter-server'`) and the server says where it is in
@@ -67,8 +67,13 @@ a document. The kernel runs code as you, so the sandbox is served on a loopback
 interface only (`--host 127.0.0.1`, the default; another interface is refused)
 and answers this server's own page only. It needs `jupyter_server`,
 `ipykernel` and `code_sandboxes`, which the package brings
-(`datalayer_reactor[sandbox]`); when they are missing, `serve` stops and says
+(`datalayer_reactor[sandbox]`); when they are missing, `server` stops and says
 what to install.
+
+While Jupyter starts, the terminal says so: `Starting Jupyter in <folder>…`,
+an animated character running beside it, cleared once Jupyter answers (in a
+pipe, a log or CI the line is printed once, plain). A Jupyter server that does
+not answer within 60 seconds stops the command with the reason.
 
 ## The Reactor plugin
 
@@ -84,7 +89,7 @@ _New document_ asks for a title, an optional family, and what to start from:
 the starter, a tour of what a document holds, or one of the examples —
 _Meeting notes_, _Project brief_, _Research report_ — copied with the title
 you typed in its title heading. The examples are listed under the documents
-too, and on the `docs serve` front page; choosing one opens _New document_ on
+too, and on the `docs server` front page; choosing one opens _New document_ on
 it. An agent does the same with `docs.createDoc`'s `example` (the example's
 id, as `DOC_EXAMPLES` lists it); an id that is not an example is refused. The
 examples live in `src/plugin/exampleDocuments.json`, which the Python half
@@ -103,7 +108,7 @@ The plugin opens the documents of the reader's Datalayer spaces: it
 contributes an opener for `document` artifacts to the reactor's
 `ArtifactOpeners` (see
 the [Datalayer Spaces plugin](https://datalayer.ai/agentspecs/ui/spaces) of `@datalayer/agent-runtimes`).
-`docs serve` mounts the spaces plugin in its sidebar: once signed in to
+`docs server` mounts the spaces plugin in its sidebar: once signed in to
 Datalayer, browse your spaces as a tree or a list and open a document; it is
 listed under the space's name, each change is written back to the space, and
 deleting it takes it off the list only.
@@ -131,7 +136,7 @@ npm install          # or, in the Datalayer workspace, `npm i` at its root
 make build-lib       # lib/
 make test            # jest and pytest
 make examples        # the editor's examples on :3211
-make dev-app         # the interface on :5192, against `datalayer docs serve` on :8798
+make dev-app         # the interface on :5192, against `datalayer docs server` on :8798
 ```
 
 See [RELEASE.md](RELEASE.md) for releases.

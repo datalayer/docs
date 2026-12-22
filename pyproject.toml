@@ -23,9 +23,9 @@ classifiers = [
 ]
 # The reactor's PluginManifest is what the `datalayer.cli` entry point hands
 # the Datalayer CLI, as datalayer_decks and datalayer_cells do; its host
-# (FastAPI, uvicorn) is `datalayer docs serve`'s.
+# (FastAPI, uvicorn) is `datalayer docs server`'s.
 dependencies = [
-  # `serve` gives its agent a code sandbox: a Jupyter kernel (reactor.sandbox).
+  # `server` gives its agent a code sandbox: a Jupyter kernel (reactor.sandbox).
   "datalayer_reactor[sandbox]>=1.5.5",
   "fastapi>=0.115.0",
   "pydantic>=2.8.0",
@@ -52,7 +52,7 @@ Homepage = "https://github.com/datalayer/docs"
 [project.scripts]
 docs = "datalayer_docs.cli:main"
 
-# The same group inside the Datalayer CLI: `datalayer docs serve`.
+# The same group inside the Datalayer CLI: `datalayer docs server`.
 [project.entry-points."datalayer.cli"]
 docs = "datalayer_docs.cli:plugin"
 

@@ -48,8 +48,8 @@ test: ## run the TypeScript and Python tests
 install: ## install the Python package in development mode
 	pip install -e ".[test]"
 
-serve: ## serve the documents API and the built interface (`datalayer docs serve`)
-	datalayer docs serve
+server: ## serve the documents API and the built interface (`datalayer docs server`)
+	datalayer docs server
 
 dev-app: ## the interface on :5192 against a server on :8798
 	npm run app:dev

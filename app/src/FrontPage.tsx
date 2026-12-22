@@ -5,7 +5,7 @@
  */
 
 /**
- * The front page of `docs serve`: what the application is, then the
+ * The front page of `docs server`: what the application is, then the
  * documents, then the examples a new document can start from.
  *
  * Laid out as the Decks front page is (and the datalayer.design home page):

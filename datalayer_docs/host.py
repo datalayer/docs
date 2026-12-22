@@ -2,7 +2,7 @@
 #
 # MIT License
 
-"""``docs serve``: the documents API and its interface, one origin.
+"""``docs server``: the documents API and its interface, one origin.
 
 The interface is the Rsbuild app in ``app/``, built into the wheel's
 ``share/`` — or, in a checkout, whatever ``npm run app:build`` last wrote
@@ -61,7 +61,7 @@ def create_app(
     config: dict[str, Any] = {
         "documents_url": "/documents",
         "ai_inference_url": ai_inference_url or os.environ.get("DATALAYER_AI_INFERENCE_URL") or None,
-        # The agent's code sandbox, started by `serve` before it listens.
+        # The agent's code sandbox, started by `server` before it listens.
         "sandbox": sandbox.describe() if sandbox is not None else None,
     }
 

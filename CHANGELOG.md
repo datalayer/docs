@@ -2,6 +2,21 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 1.0.4
+
+### Added
+
+- `docs server` says when it starts Jupyter for the agent's code sandbox:
+  `Starting Jupyter in <folder>…`, an animated character beside it on a
+  terminal until Jupyter answers (one plain line in a pipe or CI); Jupyter
+  that does not answer within 60 seconds stops the command with the reason.
+
+### Changed
+
+- `docs serve` is renamed `docs server` (`datalayer docs server [DOCUMENT]`,
+  same options); `serve` is no longer a command, with no alias. The Makefile
+  target is `make server`.
+
 ## 1.0.3
 
 - Scrollbars are styled by the page's scrollbar plugin alone

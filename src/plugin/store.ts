@@ -16,7 +16,7 @@
  * them (`registerDocs`), another plugin contributes them (`DocCatalog`), or a
  * backend lists them (`configureDocsBackend` + `loadDocsFromBackend`, which is
  * also where new and changed documents are saved: the `/documents` API of
- * `datalayer docs serve`, or of any Reactor host with `datalayer_docs`).
+ * `datalayer docs server`, or of any Reactor host with `datalayer_docs`).
  * A document of the reader's spaces, opened here (`openSpaceDoc`), joins the
  * catalog too, and its changes are written back to its space instead.
  *

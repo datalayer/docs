@@ -20,7 +20,7 @@ export const DOCS_AGENT: PageAgentSpec = {
     'Ask for a new document, a change to one, or what your documents say.',
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   // The code sandbox it computes in, as a runtime's agent declares one: the
-  // Jupyter kernel `docs serve` runs in the folder it was started in, where
+  // Jupyter kernel `docs server` runs in the folder it was started in, where
   // the person's files are. Its tool is `execute_code`.
   sandboxVariant: 'jupyter-server',
   systemPrompt: `You are the Docs agent. Documents here are data: a document has a title and a

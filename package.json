@@ -1,6 +1,6 @@
 {
   "name": "@datalayer/docs",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Rich documents with live Jupyter cells, built on Lexical: the editor, its extensions, conversions (Markdown, LaTeX, Typst, PDF), agent tools, and the Reactor plugin that lists, opens and creates documents in any Reactor shell.",
   "license": "MIT",
   "repository": {
@@ -33,7 +33,7 @@
   "scripts": {
     "app:build": "rsbuild build -c app/rsbuild.config.ts",
     "app:dev": "rsbuild dev -c app/rsbuild.config.ts",
-    "build": "npm run build:lib",
+    "build": "npm run build:lib && npm run app:build",
     "build:all": "npm run build:lib && npm run app:build && npm run extension:build",
     "build:examples": "webpack",
     "build:jupyter": "cross-env VITE_BASE_URL=/static/datalayer_docs/ vite build --mode development && rm -rf datalayer_docs/jupyter/static && cp -r dist datalayer_docs/jupyter/static",

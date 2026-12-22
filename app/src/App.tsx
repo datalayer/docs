@@ -94,7 +94,7 @@ function useAddressBar(): void {
 export type DocsHostConfig = {
   /** The inference service the agent reaches the model at; core's own when unsaid. */
   aiInferenceUrl?: string;
-  /** The code sandbox `docs serve` runs for the agent: a Jupyter kernel in the folder it started in. */
+  /** The code sandbox `docs server` runs for the agent: a Jupyter kernel in the folder it started in. */
   sandbox?: PageAgentSandbox;
 };
 

@@ -89,11 +89,25 @@ _New document_ asks for a title, an optional family, and what to start from:
 the starter, a tour of what a document holds, or one of the examples —
 _Meeting notes_, _Project brief_, _Research report_ — copied with the title
 you typed in its title heading. The examples are listed under the documents
-too, and on the `docs server` front page; choosing one opens _New document_ on
-it. An agent does the same with `docs.createDoc`'s `example` (the example's
+too: choosing one there opens it as itself, read-only (the editor is not
+editable, every write to it is refused, an agent's too), with _Make a copy_
+to start a document from it; on the `docs server` front page, choosing one
+opens _New document_ on it. An agent does the same with `docs.createDoc`'s `example` (the example's
 id, as `DOC_EXAMPLES` lists it); an id that is not an example is refused. The
 examples live in `src/plugin/exampleDocuments.json`, which the Python half
 reads too (`datalayer_docs/example_documents.json`, kept equal by a test).
+
+The open document's header has two split buttons. _Export_ downloads the
+document's YAML spec (`<id>.doc.yaml`: `kind: document`, its `title`, and its
+`content`, the Lexical editor state); its menu's _Export this section_
+downloads the section the cursor is in (or last clicked, on an example):
+from the nearest heading to the next of the same level or above, or the
+top-level block alone when no heading comes before it (`kind: section`).
+_Import_ uploads a YAML or JSON spec and replaces the whole document with a
+document export; its menu's _Add its content_ appends a document export's
+blocks, and _Add a section_ appends a section export. A file of the other
+kind, or not a spec, is refused with a sentence saying why, before anything
+changes. Import is off on an example.
 
 ```tsx
 import { buildReactorFromPlugins, configurePlugin } from '@datalayer/reactor';

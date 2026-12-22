@@ -407,7 +407,14 @@ export { DocCatalog, ShellView } from './points';
 export { DOCS_COMMANDS, DOCS_DATA_COMMANDS } from './commands';
 export { DOCS_AGENT_TOOLS } from './agentTools';
 export { DocList } from './DocList';
-export { DocsView, createSaveExtension, SAVE_DELAY_MS } from './DocsView';
+export {
+  DocsView,
+  ReadOnlyExtension,
+  createDocTracker,
+  createSaveExtension,
+  SAVE_DELAY_MS,
+} from './DocsView';
 export { NewDocDialog } from './NewDocDialog';
 export * from './store';
+export * from './spec';
 export default DocsPlugin;

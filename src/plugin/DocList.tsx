@@ -6,7 +6,8 @@
 
 /**
  * Every document the catalog knows, grouped by family, with a "New document"
- * button, then the examples: each opens the dialog to start a copy of it.
+ * button, then the examples: each opens as itself, read-only, and its view
+ * offers to make a copy of it.
  * Contributed to the host's sidebar slot; it reads the catalog live, so a
  * document that arrives from the server, a contribution or the dialog is
  * in the list the moment it is registered.
@@ -21,16 +22,24 @@ import { FileIcon, LightBulbIcon, PlusIcon } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
 import {
   DOC_EXAMPLES,
+  EXAMPLE_COLLECTION,
   beginNewDoc,
   docId,
+  isExampleDoc,
   openDoc,
+  openExample,
   useDocEntries,
   useDocsState,
   type DocEntry,
 } from './store';
 
 export const DocList = (): JSX.Element => {
-  const docs = useDocEntries();
+  const entries = useDocEntries();
+  // An example open read-only is listed with the examples, not as a document.
+  const docs = useMemo(
+    () => entries.filter(entry => !isExampleDoc(entry)),
+    [entries],
+  );
   const { selected, error } = useDocsState();
   const families = useMemo(() => {
     const grouped = new Map<string, DocEntry[]>();
@@ -97,7 +106,11 @@ export const DocList = (): JSX.Element => {
           {DOC_EXAMPLES.map(example => (
             <ActionList.Item
               key={example.id}
-              onSelect={() => beginNewDoc(example.id)}
+              active={
+                selected ===
+                docId({ collection: EXAMPLE_COLLECTION, slug: example.id })
+              }
+              onSelect={() => openExample(example.id)}
             >
               <ActionList.LeadingVisual>
                 <LightBulbIcon />

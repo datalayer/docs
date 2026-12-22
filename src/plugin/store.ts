@@ -21,7 +21,9 @@
  * catalog too, and its changes are written back to its space instead.
  *
  * A new document starts from the starter (`starterContent`) or as a copy of
- * one of the examples (`DOC_EXAMPLES`), which are not in the catalog.
+ * one of the examples (`DOC_EXAMPLES`). An example opened as itself
+ * (`openExample`) joins the catalog read-only, under the `example` family:
+ * every write to it is refused, a copy of it is what is edited.
  *
  * @module plugin/store
  */
@@ -46,9 +48,11 @@ export type DocEntry = {
   content: DocContent;
   /**
    * Where it came from: the host, a contribution, the backend, this session,
-   * or one of the reader's spaces (`space` says which).
+   * one of the reader's spaces (`space` says which), or one of the examples,
+   * opened read-only (its slug is the example's id).
    */
-  source?: 'host' | 'contribution' | 'backend' | 'session' | 'space';
+  source?:
+    'host' | 'contribution' | 'backend' | 'session' | 'space' | 'example';
   /** The space a `space` document came from, and whether a change is saved back to it. */
   space?: SpaceOrigin;
   /**
@@ -247,6 +251,43 @@ export const docExample = (id: string): DocExample => {
 export const exampleContent = (id: string, title: string): DocContent =>
   withTitle(docExample(id).content, title) as DocContent;
 
+/** The family an example opened as itself is filed under: `example/<example id>`. */
+export const EXAMPLE_COLLECTION = 'example';
+
+/** Whether a document is one of the examples, opened read-only. */
+export const isExampleDoc = (entry: Pick<DocEntry, 'source'>): boolean =>
+  entry.source === 'example';
+
+/** Refuse a write to an example, saying how to change one. */
+export const refuseExample = (entry: DocEntry): void => {
+  if (isExampleDoc(entry)) {
+    throw new Error(
+      `${docId(entry)} is an example, read-only: make a copy of it (New document from the example "${entry.slug}") to change it.`,
+    );
+  }
+};
+
+/**
+ * Open an example as itself, read-only: it joins the catalog under the
+ * `example` family, its title heading saying its name. Opened again, it
+ * starts from the example as it is. An unknown example is refused.
+ */
+export const openExample = (id: string): DocEntry => {
+  const example = docExample(id);
+  const entry: DocEntry = {
+    collection: EXAMPLE_COLLECTION,
+    slug: example.id,
+    title: example.name,
+    content: exampleContent(example.id, example.name),
+    source: 'example',
+  };
+  const key = docId(entry);
+  catalog.set(key, { ...entry, revision: (docById(key)?.revision ?? 0) + 1 });
+  refreshEntries();
+  set({ selected: key });
+  return entry;
+};
+
 /** Whether a value is a Lexical editor state: an object with a `root`. */
 export const isDocContent = (value: unknown): value is DocContent =>
   !!value &&
@@ -376,6 +417,11 @@ export const addDoc = async (input: DocInput): Promise<DocEntry> => {
       `"${input.slug}" is not a slug: lowercase letters, digits, - _ . (64 at most).`,
     );
   }
+  if (input.collection?.trim() === EXAMPLE_COLLECTION) {
+    throw new Error(
+      `The family "${EXAMPLE_COLLECTION}" is kept for the examples: choose another.`,
+    );
+  }
   if (input.content !== undefined && input.example !== undefined) {
     throw new Error('Pass `content` or `example`, not both.');
   }
@@ -442,6 +488,7 @@ const writeDoc = async (
   if (!current) {
     throw new Error(`There is no document ${id}.`);
   }
+  refuseExample(current);
   if (!isDocContent(patch.content)) {
     throw new Error(
       '`content` must be a Lexical editor state: an object with a `root`.',
@@ -483,7 +530,8 @@ const writeDoc = async (
 
 /**
  * Remove a document, from the backend too; false when there was none. A
- * document of a space leaves this list only: the space keeps it.
+ * document of a space leaves this list only: the space keeps it; so does an
+ * example.
  */
 export const removeDoc = async (id: string): Promise<boolean> => {
   const current = docById(id);
@@ -492,7 +540,7 @@ export const removeDoc = async (id: string): Promise<boolean> => {
   }
   if (current.source === 'space') {
     spaceWriters.delete(id);
-  } else {
+  } else if (!isExampleDoc(current)) {
     await request(`/documents/${id}`, { method: 'DELETE' });
   }
   return unregisterDoc(id);
@@ -530,8 +578,7 @@ export const openSpaceDoc = async (
     source: 'space',
     space: {
       id: request.location?.id ?? '',
-      name:
-        request.location?.name ?? request.location?.handle ?? 'Your space',
+      name: request.location?.name ?? request.location?.handle ?? 'Your space',
       artifact: request.id,
       saves: Boolean(write),
     },

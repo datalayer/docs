@@ -39,6 +39,8 @@ const esModules = [
   'y\\-protocols',
   'y\\-websocket',
   'yjs',
+  // Its browser build, which jsdom resolves to, is ESM.
+  'yaml/',
 ].join('|');
 
 const fs = require('fs');

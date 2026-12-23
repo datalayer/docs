@@ -75,6 +75,27 @@ an animated character running beside it, cleared once Jupyter answers (in a
 pipe, a log or CI the line is printed once, plain). A Jupyter server that does
 not answer within 60 seconds stops the command with the reason.
 
+`docs server` also serves its agent an **MCP server**, at `/mcp` of the same
+address: a [reactor MCP server](https://github.com/datalayer/reactor/tree/main/apps/mcp-server)
+whose tools work on the files of the folder you ran the command in, the same
+folder as the code sandbox. The agent has three of them: `list_files` (a
+folder's files and folders), `read_file` (a UTF-8 text file, up to 1 MB) and
+`write_file` (creates a file, with its folders, or replaces it whole). There is
+no delete. Every path is read from that folder, and one that leads out of it —
+`..`, an absolute path elsewhere, a symbolic link pointing away — is refused
+with the reason. Documents are not files of the folder: the agent makes and
+changes them with its `docs_` tools, and uses the file tools for your
+other files. The terminal prints where the MCP server is and its tools
+(`The agent's MCP server: http://127.0.0.1:<port>/mcp (tools: …)`), and the
+page reads it from `GET /config` (`mcp_server`). The tools write as you, so,
+as the sandbox, the MCP server answers this machine's own page only: a
+request from another site, or to a name that is not a loopback one, is
+refused.
+
+The chat's footer has a **model menu**: the models Datalayer AI inference
+routes (Claude on Bedrock, Qwen on Alibaba), opening on the agent's own. The
+model picked answers the next message, on your account's credits.
+
 ## The Reactor plugin
 
 `@datalayer/docs/lib/plugin` puts documents in any Reactor shell: a list in

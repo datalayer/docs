@@ -11,7 +11,10 @@ import { setReactorSharedModules } from '@datalayer/reactor';
 import * as ReactorReact from '@datalayer/reactor/react';
 import { ThemedProvider, useThemeStore } from '@datalayer/primer-addons';
 import '../../style/index.css';
-import { readPageAgentSandbox } from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
+import {
+  readPageAgentMcpServer,
+  readPageAgentSandbox,
+} from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
 import App, { type DocsHostConfig } from './App';
 
 /**
@@ -49,7 +52,11 @@ const BACKEND_URL: string = __DOCS_BACKEND_URL__ || window.location.origin;
  * (a static preview) means the default, not a broken page.
  */
 async function hostConfig(): Promise<DocsHostConfig> {
-  let body: { ai_inference_url?: unknown; sandbox?: unknown };
+  let body: {
+    ai_inference_url?: unknown;
+    sandbox?: unknown;
+    mcp_server?: unknown;
+  };
   try {
     const response = await fetch(`${BACKEND_URL}/config`, {
       headers: { Accept: 'application/json' },
@@ -67,6 +74,9 @@ async function hostConfig(): Promise<DocsHostConfig> {
     // The agent's code sandbox, which `docs server` runs: a description this
     // page cannot read fails here, said, rather than leaving the agent without it.
     sandbox: readPageAgentSandbox(body.sandbox),
+    // The agent's MCP server, which `docs server` serves at /mcp: the file
+    // tools of its folder. A description this page cannot read fails here.
+    mcpServer: readPageAgentMcpServer(body.mcp_server),
   };
 }
 

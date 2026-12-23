@@ -42,6 +42,7 @@ import { CommandsPlugin } from '@datalayer/reactor-commands';
 import { SpacesPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/spaces';
 import {
   PageAgentPlugin,
+  type PageAgentMcpServer,
   type PageAgentSandbox,
 } from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
 import {
@@ -96,17 +97,23 @@ export type DocsHostConfig = {
   aiInferenceUrl?: string;
   /** The code sandbox `docs server` runs for the agent: a Jupyter kernel in the folder it started in. */
   sandbox?: PageAgentSandbox;
+  /** The MCP server `docs server` serves the agent at `/mcp`: the file tools of its folder. */
+  mcpServer?: PageAgentMcpServer;
 };
 
 const createReactor = (config: DocsHostConfig) =>
   buildReactorFromPlugins([
     configurePlugin(ShellPlugin, { defaultView: 'docs', allowNone: false }),
     // The cells run on a kernel in the browser (Pyodide): no server to start.
-    configurePlugin(DocsPlugin, { backendUrl: BACKEND_URL, browserKernel: true }),
+    configurePlugin(DocsPlugin, {
+      backendUrl: BACKEND_URL,
+      browserKernel: true,
+    }),
     configurePlugin(PageAgentPlugin, {
       agent: DOCS_AGENT,
       inferenceUrl: config.aiInferenceUrl,
       sandbox: config.sandbox,
+      mcpServer: config.mcpServer,
     }),
     // The reader's Datalayer spaces, under the list of documents: a tree or
     // a list of what each holds, and a document of a space opened here —

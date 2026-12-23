@@ -27,6 +27,8 @@ classifiers = [
 dependencies = [
   # `server` gives its agent a code sandbox: a Jupyter kernel (reactor.sandbox).
   "datalayer_reactor[sandbox]>=1.5.5",
+  # `server` gives its agent an MCP server: the file tools of its folder (reactor_mcp_server).
+  "reactor_mcp_server>=1.5.10",
   "fastapi>=0.115.0",
   "pydantic>=2.8.0",
   "typer>=0.12",

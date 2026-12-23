@@ -153,9 +153,11 @@ def server(
     """Serve the documents API and interface, optionally opening one document file.
 
     The agent beside the documents gets a code sandbox: a Jupyter kernel on
-    this machine, working in the folder the command runs in.
+    this machine, working in the folder the command runs in; and an MCP
+    server at /mcp whose tools list, read and write the files of that folder.
     """
     from reactor.host import run_reactor_host
+    from reactor_mcp_server import local_mcp_line
 
     from .host import create_app, ui_directory
 
@@ -192,7 +194,9 @@ def server(
         url = f"http://{host}:{port}/{path}"
         # Before the host listens: a sandbox that cannot start ends the command.
         with _serving_sandbox(host) as sandbox:
-            application = create_app(with_ui=ui, docs_dir=selected_dir, sandbox=sandbox)
+            # The agent's MCP server works in the sandbox's folder: loopback only, as it.
+            application = create_app(with_ui=ui, docs_dir=selected_dir, sandbox=sandbox, files_root=sandbox.root)
+            typer.secho(local_mcp_line(application.state.mcp_host, f"http://{host}:{port}"), fg=typer.colors.GREEN, err=True)
             typer.secho(f"Datalayer Docs on {url}", fg=typer.colors.GREEN, err=True)
             if open_browser and ui:
                 try:

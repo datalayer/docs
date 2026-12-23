@@ -112,6 +112,8 @@ def test_server_gives_the_agent_a_sandbox_in_the_folder_it_runs_in(tmp_path: Pat
         client = TestClient(application, base_url="http://127.0.0.1:8796")
         captured["sandbox"] = client.get("/config").json()["sandbox"]
         captured["ran"] = client.post("/sandbox/execute", json={"code": "print(1)"}).status_code
+        captured["mcp"] = client.get("/config").json()["mcp_server"]
+        captured["files"] = [toolset.description for toolset in application.state.mcp_host.declared_toolsets()]
 
     no_kernel(monkeypatch)
     monkeypatch.chdir(tmp_path)
@@ -119,6 +121,10 @@ def test_server_gives_the_agent_a_sandbox_in_the_folder_it_runs_in(tmp_path: Pat
     stopped = _Kernel.stopped
     result = runner.invoke(app, ["server", "--no-ui", "--no-open", "--docs-dir", str(tmp_path / "store")])
     assert result.exit_code == 0, result.output
+    # And an MCP server, with the file tools of the same folder.
+    assert captured["mcp"]["url"] == "/mcp" and "write_file" in captured["mcp"]["tools"]
+    assert captured["files"] == [f"List, read and write the files under {tmp_path.resolve()}."]
+    assert "The agent's MCP server: http://127.0.0.1:" in result.output
     assert captured["sandbox"]["root"] == str(tmp_path.resolve())
     assert captured["sandbox"]["variant"] == "jupyter-server" and captured["ran"] == 200
     assert _Kernel.stopped == stopped + 1

@@ -125,7 +125,7 @@
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",
-    "@datalayer/agent-runtimes": "^1.13.58",
+    "@datalayer/agent-runtimes": "^1.13.82",
     "@datalayer/design": "^1.0.17",
     "@babel/core": "^7.29.17",
     "@babel/plugin-proposal-class-properties": "^7.18.6",

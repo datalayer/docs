@@ -1,6 +1,6 @@
 {
   "name": "@datalayer/docs",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Rich documents with live Jupyter cells, built on Lexical: the editor, its extensions, conversions (Markdown, LaTeX, Typst, PDF), agent tools, and the Reactor plugin that lists, opens and creates documents in any Reactor shell.",
   "license": "MIT",
   "repository": {
@@ -125,7 +125,7 @@
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",
-    "@datalayer/agent-runtimes": "^1.13.87",
+    "@datalayer/agent-runtimes": "^1.13.89",
     "@datalayer/design": "^1.0.17",
     "@babel/core": "^7.29.17",
     "@babel/plugin-proposal-class-properties": "^7.18.6",

@@ -80,7 +80,10 @@ address: a [reactor MCP server](https://github.com/datalayer/reactor/tree/main/a
 whose tools work on the files of the folder you ran the command in, the same
 folder as the code sandbox. The agent has three of them: `list_files` (a
 folder's files and folders), `read_file` (a UTF-8 text file, up to 1 MB) and
-`write_file` (creates a file, with its folders, or replaces it whole). There is
+`write_file` (creates a file, with its folders, or replaces it whole). A new
+file is written at once; replacing a file that already exists asks you first,
+in the chat (*Replace notes.md, a file that already exists*), and nothing is
+written until you approve — decline, and the agent is told so. There is
 no delete. Every path is read from that folder, and one that leads out of it —
 `..`, an absolute path elsewhere, a symbolic link pointing away — is refused
 with the reason. Documents are not files of the folder: the agent makes and

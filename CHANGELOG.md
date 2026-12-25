@@ -2,6 +2,10 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 1.0.8
+
+- The release of 1.0.7 did not publish (a CLI test read a boxed usage error word for word); 1.0.8 is its content.
+
 ## 1.0.7
 
 ### Changed

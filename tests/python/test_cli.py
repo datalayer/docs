@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -93,7 +94,9 @@ def test_a_document_is_a_docs_file_and_no_earlier_name_is_read(tmp_path: Path) -
         refused = runner.invoke(app, ["text", str(tmp_path / name)])
         assert refused.exit_code != 0 and "is not a document file" in refused.output.replace("\n", " ")
         served = runner.invoke(app, ["server", str(tmp_path / name), "--no-ui", "--no-open"])
-        assert served.exit_code != 0 and "is not a document file" in served.output.replace("\n", " ")
+        # A usage error is drawn in a box, coloured and wrapped to the terminal: read its words alone.
+        words = " ".join(re.sub(r"\x1b\[[0-9;]*m|[│╭╮╰╯─]", " ", served.output).split())
+        assert served.exit_code != 0 and "is not a document file" in words
     assert [record.id for record in store.list()] == ["hello"]
     with pytest.raises(DocNotFound):
         store.get("old")

@@ -9,11 +9,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 import typer
 from typer.testing import CliRunner
 
 from datalayer_docs.cli import app, plugin
-from datalayer_docs.storage import DocStore
+from datalayer_docs.commands import starter_content
+from datalayer_docs.storage import DocNotFound, DocStore, migrate_store
 
 runner = CliRunner()
 
@@ -68,14 +70,77 @@ def test_new_list_show_text_delete(tmp_path: Path) -> None:
     assert deleted.exit_code == 0 and DocStore(tmp_path).list() == []
 
 
-def test_new_writes_a_lexical_file(tmp_path: Path) -> None:
-    path = tmp_path / "q3-notes.lexical"
+def test_new_writes_a_docs_file(tmp_path: Path) -> None:
+    path = tmp_path / "q3-notes.docs"
     result = runner.invoke(app, ["new", str(path)])
     assert result.exit_code == 0, result.output
-    state = json.loads(path.read_text())
-    assert state["root"]["children"][0]["children"][0]["text"] == "Q3 notes"
+    stored = json.loads(path.read_text())
+    assert stored["title"] == "Q3 notes"
+    assert stored["content"]["root"]["children"][0]["children"][0]["text"] == "Q3 notes"
     assert runner.invoke(app, ["text", str(path)]).output.splitlines()[0] == "Q3 notes"
     assert runner.invoke(app, ["new", str(path)]).exit_code == 1
+
+
+def test_a_document_is_a_docs_file_and_no_earlier_name_is_read(tmp_path: Path) -> None:
+    store = DocStore(tmp_path)
+    content = starter_content("Hello")
+    store.put("", "hello", "Hello", content)
+    assert (tmp_path / "hello.docs").is_file()
+    # Files under the earlier names are not documents of the store, and not opened as files.
+    for name in ("old.json", "state.lexical", "code.dlex"):
+        (tmp_path / name).write_text(json.dumps({"title": "Old", "content": content}), encoding="utf-8")
+        assert runner.invoke(app, ["new", str(tmp_path / f"new-{name}")]).exit_code == 1
+        refused = runner.invoke(app, ["text", str(tmp_path / name)])
+        assert refused.exit_code != 0 and "is not a document file" in refused.output.replace("\n", " ")
+        served = runner.invoke(app, ["server", str(tmp_path / name), "--no-ui", "--no-open"])
+        assert served.exit_code != 0 and "is not a document file" in served.output.replace("\n", " ")
+    assert [record.id for record in store.list()] == ["hello"]
+    with pytest.raises(DocNotFound):
+        store.get("old")
+    # A .docs file holding a bare editor state reads as a document too.
+    bare = tmp_path / "bare.docs"
+    bare.write_text(json.dumps(content), encoding="utf-8")
+    assert runner.invoke(app, ["text", str(bare)]).output.splitlines()[0] == "Hello"
+
+
+def test_migrate_renames_every_earlier_name_once_and_overwrites_nothing(tmp_path: Path) -> None:
+    content = starter_content("Hello")
+    stored = json.dumps({"title": "Hello", "content": content})
+    (tmp_path / "q3").mkdir()
+    (tmp_path / "solo.json").write_text(stored, encoding="utf-8")
+    (tmp_path / "q3" / "notes.json").write_text(stored, encoding="utf-8")
+    (tmp_path / "state.lexical").write_text(json.dumps(content), encoding="utf-8")
+    (tmp_path / "code.dlex").write_text(json.dumps(content), encoding="utf-8")
+    (tmp_path / "kept.docs").write_text(stored, encoding="utf-8")
+    # Not documents: left as they are.
+    (tmp_path / "settings.json").write_text('{"theme": "dark"}', encoding="utf-8")
+    (tmp_path / "broken.json").write_text("{", encoding="utf-8")
+
+    dry = runner.invoke(app, ["migrate", "--docs-dir", str(tmp_path), "--dry-run"])
+    assert dry.exit_code == 0 and "4 documents would be renamed." in dry.output
+    assert (tmp_path / "solo.json").is_file() and not (tmp_path / "solo.docs").exists()
+
+    done = runner.invoke(app, ["migrate", "--docs-dir", str(tmp_path)])
+    assert done.exit_code == 0 and "4 documents renamed." in done.output
+    assert sorted(record.id for record in DocStore(tmp_path).list()) == ["code", "kept", "q3/notes", "solo", "state"]
+    assert (tmp_path / "solo.docs").read_text(encoding="utf-8") == stored
+    assert (tmp_path / "settings.json").is_file() and (tmp_path / "broken.json").is_file()
+    assert not list(tmp_path.rglob("*.lexical")) and not list(tmp_path.rglob("*.dlex"))
+
+    again = runner.invoke(app, ["migrate", "--docs-dir", str(tmp_path)])
+    assert again.exit_code == 0 and "0 documents renamed." in again.output
+
+    # A name taken already, or wanted twice, stops the command before anything is renamed.
+    (tmp_path / "kept.json").write_text(stored, encoding="utf-8")
+    (tmp_path / "other.json").write_text(stored, encoding="utf-8")
+    stopped = runner.invoke(app, ["migrate", "--docs-dir", str(tmp_path)])
+    assert stopped.exit_code == 1 and "Nothing was renamed." in stopped.output.replace("\n", " ")
+    assert (tmp_path / "other.json").is_file() and not (tmp_path / "other.docs").exists()
+    (tmp_path / "kept.json").unlink()
+    (tmp_path / "other.lexical").write_text(stored, encoding="utf-8")
+    twice = runner.invoke(app, ["migrate", "--docs-dir", str(tmp_path)])
+    assert twice.exit_code == 1 and (tmp_path / "other.json").is_file()
+    assert migrate_store(tmp_path / "nowhere") == []
 
 
 def test_the_plugin_adds_the_group_to_a_host_cli() -> None:

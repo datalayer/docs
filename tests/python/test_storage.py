@@ -19,7 +19,7 @@ def test_put_get_list_delete(tmp_path: Path) -> None:
     content = starter_content("Hello")
     record = store.put("notes", "hello", "Hello", content)
     assert record.id == "notes/hello"
-    assert (tmp_path / "notes" / "hello.json").is_file()
+    assert (tmp_path / "notes" / "hello.docs").is_file()
     assert store.get("notes/hello").content == content
     assert [r.id for r in store.list()] == ["notes/hello"]
     store.delete("notes/hello")

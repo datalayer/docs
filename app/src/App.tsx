@@ -46,7 +46,7 @@ import {
   type PageAgentSandbox,
 } from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
 import {
-  DocsPlugin,
+  docsShellPlugins,
   closeDoc,
   docById,
   docId,
@@ -105,7 +105,7 @@ const createReactor = (config: DocsHostConfig) =>
   buildReactorFromPlugins([
     configurePlugin(ShellPlugin, { defaultView: 'docs', allowNone: false }),
     // The cells run on a kernel in the browser (Pyodide): no server to start.
-    configurePlugin(DocsPlugin, {
+    ...docsShellPlugins({
       backendUrl: BACKEND_URL,
       browserKernel: true,
     }),

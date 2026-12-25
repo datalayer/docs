@@ -23,7 +23,7 @@ def test_the_plugin_is_registered_once_and_the_api_uses_its_store(tmp_path: Path
         "/documents", json={"collection": "t", "slug": "one", "title": "One", "content": starter_content("One")}
     )
     assert created.status_code == 201
-    assert (tmp_path / "t" / "one.json").is_file()
+    assert (tmp_path / "t" / "one.docs").is_file()
     assert [d["id"] for d in client.get("/documents").json()] == ["t/one"]
     assert client.get("/config").json() == {
         "documents_url": "/documents",

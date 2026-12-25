@@ -28,6 +28,7 @@ import {
   type DocContent,
 } from '../store';
 import {
+  documentFile,
   documentYaml,
   importDocSpec,
   importIntoDoc,
@@ -36,6 +37,11 @@ import {
   sectionYaml,
   specFileName,
 } from '../spec';
+import {
+  isDocsFileName,
+  parseDocsFile,
+  serializeDocsFile,
+} from '../../embed/docsFile';
 
 const text = (value: string) => ({
   type: 'text',
@@ -214,8 +220,35 @@ describe('export', () => {
     expect(spec.content.root.type).toBe('root');
   });
 
+  it('exports a whole document as its .docs file, which imports as a document', () => {
+    const text = documentFile('One', CONTENT);
+    expect(JSON.parse(text)).toEqual({ title: 'One', content: CONTENT });
+    expect(parseDocsFile(text)).toEqual({ title: 'One', content: CONTENT });
+    expect(parseDocSpec(text)).toEqual({
+      kind: 'document',
+      title: 'One',
+      content: CONTENT,
+    });
+    // The editor state alone, as an editor writes a .docs file on its own.
+    const bare = serializeDocsFile({ content: CONTENT });
+    expect(JSON.parse(bare)).toEqual(CONTENT);
+    expect(parseDocsFile(bare)).toEqual({ content: CONTENT });
+    expect(parseDocSpec(bare).kind).toBe('document');
+    expect(() => parseDocsFile('kind: document')).toThrow('is not JSON');
+    expect(() => parseDocsFile('{"title": "x"}')).toThrow('needs `content`');
+    expect(isDocsFileName('notes.docs')).toBe(true);
+    for (const old of [
+      'notes.json',
+      'notes.lexical',
+      'notes.dlex',
+      'notes.doc.yaml',
+    ]) {
+      expect(isDocsFileName(old)).toBe(false);
+    }
+  });
+
   it('names the files after the document', () => {
-    expect(specFileName('tests/one')).toBe('tests-one.doc.yaml');
+    expect(specFileName('tests/one')).toBe('tests-one.docs');
     expect(specFileName('one', 'A.1 Results!')).toBe(
       'one.a-1-results.section.yaml',
     );

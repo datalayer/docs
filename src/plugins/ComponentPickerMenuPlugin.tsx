@@ -69,6 +69,7 @@ import {
 } from '@primer/octicons-react';
 
 import useModal from '../hooks/useModal';
+import { docBlockMatches, useDocBlocks } from '../context/DocBlocksContext';
 import { EmbedConfigs } from './AutoEmbedPlugin';
 import { InsertEquationDialog } from './EquationsPlugin';
 import { INSERT_IMAGE_COMMAND, InsertImageDialog } from './ImagesPlugin';
@@ -188,6 +189,8 @@ export const ComponentPickerMenuPlugin = ({
   const [editor] = useLexicalComposerContext();
   const [modal, showModal] = useModal();
   const [queryString, setQueryString] = useState<string | null>(null);
+  // What the host added: after the editor's own, found by title and keywords.
+  const blocks = useDocBlocks();
 
   const checkForTriggerMatch = useBasicTypeaheadTriggerMatch('/', {
     minLength: 0,
@@ -468,6 +471,16 @@ export const ComponentPickerMenuPlugin = ({
     ];
 
     const dynamicOptions = getDynamicOptions();
+    const blockOptions = blocks
+      .filter(block => !queryString || docBlockMatches(block, queryString))
+      .map(
+        block =>
+          new ComponentPickerOption(block.title, {
+            icon: block.icon ? <block.icon size={16} /> : undefined,
+            keywords: block.keywords,
+            onSelect: () => block.insert(editor),
+          }),
+      );
 
     return queryString
       ? [
@@ -480,9 +493,18 @@ export const ComponentPickerMenuPlugin = ({
                 )
               : false;
           }),
+          ...blockOptions,
         ]
-      : baseOptions;
-  }, [editor, getDynamicOptions, queryString, showModal, kernel, initCode]);
+      : [...baseOptions, ...blockOptions];
+  }, [
+    editor,
+    getDynamicOptions,
+    queryString,
+    showModal,
+    kernel,
+    initCode,
+    blocks,
+  ]);
 
   const onSelectOption = useCallback(
     (

@@ -10,8 +10,8 @@ and the ``datalayer`` command gains a ``docs`` group. On its own, ``docs``
 runs the same group.
 
     datalayer docs server               # the API and the interface, one origin
-    datalayer docs server notes.lexical # load and open one document file
-    datalayer docs new notes.lexical   # the starter document, as a file
+    datalayer docs server notes.docs    # load and open one document file
+    datalayer docs new notes.docs      # the starter document, as a file
     datalayer docs new research/notes  # ... or in the store
     datalayer docs ls                  # what the store holds
     datalayer docs show <id>           # one document, as JSON
@@ -34,7 +34,17 @@ from reactor import PluginManifest
 
 from .__version__ import __version__
 from .commands import starter_content
-from .storage import DocNotFound, DocStore, InvalidDocId, plain_text, read_document, split_id
+from .storage import (
+    LEGACY_SUFFIXES,
+    SUFFIX,
+    DocNotFound,
+    DocStore,
+    InvalidDocId,
+    migrate_store,
+    plain_text,
+    read_document,
+    split_id,
+)
 
 if TYPE_CHECKING:
     from rich.console import Console
@@ -47,8 +57,6 @@ app = typer.Typer(
 
 DEFAULT_PORT = 8798
 _SLUG_CHARACTER = re.compile(r"[^a-z0-9._-]+")
-#: The suffixes of a document file: a bare Lexical editor state, or a stored document.
-FILE_SUFFIXES = (".lexical", ".json")
 
 
 def _store(docs_dir: Optional[Path]) -> DocStore:
@@ -68,7 +76,20 @@ def _title_of(name: str) -> str:
     return (said[:1].upper() + said[1:]) or "Untitled document"
 
 
+def _refuse_old_name(path: Path) -> None:
+    """A document file is named .docs: any earlier name is refused, never read."""
+    if path.name.endswith(SUFFIX):
+        return
+    hint = (
+        f" Rename it, or run `datalayer docs migrate --docs-dir {path.parent}`."
+        if path.suffix in LEGACY_SUFFIXES
+        else ""
+    )
+    raise ValueError(f"{path} is not a document file: a document is a {SUFFIX} file.{hint}")
+
+
 def _load_file(path: Path) -> tuple[str, dict[str, Any]]:
+    _refuse_old_name(path)
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
@@ -178,7 +199,7 @@ def server(
             raise typer.BadParameter(str(error), param_hint="DOCUMENT") from error
 
     # A file is copied to an ephemeral store unless a persistent one was
-    # chosen: `server notes.lexical` does not quietly write ~/.datalayer/docs.
+    # chosen: `server notes.docs` does not quietly write ~/.datalayer/docs.
     temporary: tempfile.TemporaryDirectory[str] | None = None
     selected_dir = docs_dir
     if loaded is not None and selected_dir is None:
@@ -212,7 +233,7 @@ def server(
 @app.command()
 def new(
     document: str = typer.Argument(
-        ..., help="A file (a name ending in .lexical or .json), or a document id in the store (`collection/slug` or `slug`)."
+        ..., help="A file (a name ending in .docs), or a document id in the store (`collection/slug` or `slug`)."
     ),
     title: Optional[str] = typer.Option(None, "--title", help="Its title (else made from its name)."),
     docs_dir: Optional[Path] = typer.Option(None, "--docs-dir"),
@@ -221,15 +242,20 @@ def new(
 
     An existing one is refused.
     """
-    if document.endswith(FILE_SUFFIXES):
+    if document.endswith(LEGACY_SUFFIXES):
+        typer.secho(
+            f"{document} is not a document file: a document is a {SUFFIX} file.", fg=typer.colors.RED, err=True
+        )
+        raise typer.Exit(code=1)
+    if document.endswith(SUFFIX):
         path = Path(document)
         if path.exists():
             typer.secho(f"{path} exists already.", fg=typer.colors.RED, err=True)
             raise typer.Exit(code=1)
         said = title or _title_of(path.stem)
         content = starter_content(said)
-        # A .lexical file is the bare editor state, as the VS Code and desktop editors read it.
-        value: Any = content if path.suffix == ".lexical" else {"title": said, "content": content}
+        # What the store keeps: the title beside the editor state.
+        value: Any = {"title": said, "content": content}
         path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         typer.echo(f"Created {path}. Open it with `datalayer docs server {path}`.")
         return
@@ -249,6 +275,28 @@ def new(
     said = title or _title_of(slug)
     record = store.put(collection, slug, said, starter_content(said))
     typer.echo(f"Created {record.id} in {store.path(record.id)}. Open it with `datalayer docs server`.")
+
+
+@app.command()
+def migrate(
+    docs_dir: Optional[Path] = typer.Option(None, "--docs-dir"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Say what would be renamed, and rename nothing."),
+) -> None:
+    """Rename the store's .json, .lexical and .dlex documents to .docs: the content is not touched.
+
+    Every document of the store and of its collections; a file that holds
+    something else is left alone. Run again, it finds nothing to rename. A
+    .docs name taken already stops the command before anything is renamed.
+    """
+    try:
+        renames = migrate_store(docs_dir, dry_run=dry_run)
+    except FileExistsError as error:
+        typer.secho(f"Nothing was renamed. {error}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from error
+    for path, target in renames:
+        typer.echo(f"{path} -> {target.name}")
+    done = "would be renamed" if dry_run else "renamed"
+    typer.echo(f"{len(renames)} document{'' if len(renames) == 1 else 's'} {done}.")
 
 
 @app.command("ls")
@@ -297,7 +345,7 @@ def text(
     docs_dir: Optional[Path] = typer.Option(None, "--docs-dir"),
 ) -> None:
     """A document's plain text, one block a line."""
-    if document.endswith(FILE_SUFFIXES) and Path(document).is_file():
+    if document.endswith((SUFFIX, *LEGACY_SUFFIXES)) and Path(document).is_file():
         try:
             _, content = _load_file(Path(document))
         except ValueError as error:

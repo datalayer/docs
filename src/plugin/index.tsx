@@ -12,7 +12,10 @@
  * - **a list** of every document the catalog knows, in the sidebar slot,
  *   with a "New document" button;
  * - **a view** that shows the open document in the package's `Editor`, in
- *   the main slot, and joins the shell's view selector as "Docs";
+ *   the main slot, and joins the shell's view selector as "Docs". Its header
+ *   draws what plugins contribute to `DocActions` (`DocsToolbarPlugin` brings
+ *   Export, Import and Make a copy), and its editor's insert menus offer the
+ *   blocks plugins contribute to `DocBlocks`;
  * - **commands**: show the list, new, open and delete — so a palette, a
  *   keyboard or an agent drives the documents without a mouse — and the
  *   plugin's data as commands too (list, read, create, replace, delete),
@@ -34,15 +37,18 @@ import type { JSX } from 'react';
 import {
   AgentTools,
   ArtifactOpeners,
+  configurePlugin,
   contribution,
   definePlugin,
   type ArtifactOpener,
+  type PlatformInput,
 } from '@datalayer/reactor';
 import type { ReactorReactOutput } from '@datalayer/reactor/react';
 import { DocList } from './DocList';
 import { DocsView } from './DocsView';
 import { NewDocDialog } from './NewDocDialog';
-import { DocCatalog, ShellView } from './points';
+import { DocActions, DocBlocks, DocCatalog, ShellView } from './points';
+import { DocsToolbarPlugin } from './toolbar';
 import { DOCS_COMMANDS, DOCS_DATA_COMMANDS } from './commands';
 import { DOCS_AGENT_TOOLS } from './agentTools';
 import {
@@ -172,7 +178,7 @@ export const DocsPlugin = definePlugin<
   ReactorReactOutput
 >({
   name: DOCS_PLUGIN_NAME,
-  version: '1.0.6',
+  version: '1.0.7',
   displayName: 'Docs',
   description:
     'Rich documents with live Jupyter cells: list them, open one, make a new one.',
@@ -195,7 +201,7 @@ export const DocsPlugin = definePlugin<
       remove: '',
     },
   },
-  contributionPoints: [DocCatalog],
+  contributionPoints: [DocCatalog, DocActions, DocBlocks],
   contributes: [
     contribution(AgentTools, DOCS_AGENT_TOOLS, { id: 'docs' }),
     // The documents of a space, opened here: see `openSpaceDoc`.
@@ -403,12 +409,45 @@ export const DocsPlugin = definePlugin<
   },
 });
 
-export { DocCatalog, ShellView } from './points';
+/**
+ * What a shell installs for documents: the docs plugin (the list, the open
+ * document, the dialog, the commands) and the plugin of the open document's
+ * header (Export, Import and Make a copy, as commands and entries of
+ * `DocActions`). `DocsPlugin` alone shows a document with no header button.
+ */
+export const docsShellPlugins = (
+  config: Partial<DocsPluginConfig> = {},
+): PlatformInput[] => [configurePlugin(DocsPlugin, config), DocsToolbarPlugin];
+
+export {
+  DocActions,
+  DocBlocks,
+  DocCatalog,
+  ShellView,
+  type DocAction,
+  type DocActionResult,
+  type DocActionTarget,
+} from './points';
+export {
+  checkDocBlocks,
+  docBlockExtensions,
+  docBlockMatches,
+  type DocBlock,
+} from '../context/DocBlocksContext';
+export * from './toolbar';
+export {
+  getOpenDocEditor,
+  setOpenDocEditor,
+  type OpenDocEditor,
+} from './openEditor';
 export { DOCS_COMMANDS, DOCS_DATA_COMMANDS } from './commands';
 export { DOCS_AGENT_TOOLS } from './agentTools';
 export { DocList } from './DocList';
 export {
   DocsView,
+  docHeaderItems,
+  type DocHeaderEntry,
+  type DocHeaderItem,
   ReadOnlyExtension,
   createDocTracker,
   createSaveExtension,

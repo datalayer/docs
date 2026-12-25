@@ -103,6 +103,7 @@ module.exports = {
   // Stylesheets and binary assets are not what any of these tests are about.
   moduleNameMapper: {
     '^@datalayer/reactor/tools$': path.join(reactorLib, 'tools', 'index.js'),
+    '^@datalayer/reactor/react$': path.join(reactorLib, 'react', 'index.js'),
     '^@datalayer/reactor$': path.join(reactorLib, 'index.js'),
     '^@datalayer/reactor-excalidraw$': path.join(
       reactorExcalidrawLib,

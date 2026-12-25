@@ -110,6 +110,7 @@ import {
   useToolbarState,
 } from '../../context/ToolbarContext';
 import { useComments } from '../../context/CommentsContext';
+import { useDocBlocks } from '../../context/DocBlocksContext';
 import useModal from '../../hooks/useModal';
 import { getSelectedNode } from '../../utils/getSelectedNode';
 import { sanitizeUrl } from '../../utils/url';
@@ -647,6 +648,7 @@ export function ToolbarPlugin({
   const { showComments, toggleComments } = useComments();
 
   const canViewerSeeInsertDropdown = !toolbarState.isImageCaption;
+  const blocks = useDocBlocks();
   const canViewerSeeInsertCodeButton = !toolbarState.isImageCaption;
 
   // --- Build ToolbarItem[] from toolbar state ---
@@ -1142,6 +1144,13 @@ export function ToolbarPlugin({
                 embedConfig.type,
               ),
           })),
+          // What the host added (the editor's `blocks`), after the editor's own.
+          ...blocks.map(block => ({
+            key: `block-${block.id}`,
+            label: block.title,
+            icon: block.icon,
+            onClick: () => block.insert(activeEditor),
+          })),
         ];
 
         result.push({
@@ -1248,6 +1257,7 @@ export function ToolbarPlugin({
     editor,
     canViewerSeeInsertCodeButton,
     canViewerSeeInsertDropdown,
+    blocks,
     showComments,
     toggleComments,
     insertLink,

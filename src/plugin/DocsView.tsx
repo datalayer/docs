@@ -12,9 +12,12 @@
  * An example opened as itself is read-only: its editor is not editable, it
  * saves nothing, and its header offers to make a copy of it instead.
  *
- * The header exports the document as its YAML spec (or the section the
- * cursor is in) and imports one, replacing the document or adding to its
- * end: see `spec`.
+ * The header has no button of its own: it draws what plugins contribute to
+ * `DocActions`, each entry naming a Reactor command. `DocsToolbarPlugin`
+ * brings Export (the document as its `.docs` file, or the section the cursor
+ * is in), Import (replacing the document or adding to its end: see `spec`) and
+ * Make a copy. The blocks plugins contribute to `DocBlocks` are handed to
+ * the editor, for its insert menus.
  *
  * The editor is loaded on first use: importing the plugin does not pull the
  * whole editor — Lexical, the Jupyter stack, Excalidraw — into a host that
@@ -25,226 +28,169 @@
 
 import type { ChangeEvent, JSX } from 'react';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  $getNearestNodeFromDOMNode,
-  $getSelection,
-  $isNodeSelection,
-  $isRangeSelection,
-  $isRootNode,
-  CLICK_COMMAND,
-  COMMAND_PRIORITY_LOW,
-  defineExtension,
-  type AnyLexicalExtensionArgument,
-  type EditorState,
-  type LexicalNode,
-} from 'lexical';
-import { mergeRegister } from '@lexical/utils';
+import { type AnyLexicalExtensionArgument } from 'lexical';
 import { Button, Flash, Label, Spinner, Text } from '@primer/react';
 import {
   DownloadIcon,
   RepoForkedIcon,
   UploadIcon,
+  type Icon,
 } from '@primer/octicons-react';
 import {
   Box,
   SplitButton,
   type SplitButtonOption,
 } from '@datalayer/primer-addons';
+import type { RegisteredCommand } from '@datalayer/reactor';
+import { useContributions, useReactorPlatform } from '@datalayer/reactor/react';
 import { LexicalProvider } from '../context/LexicalContext';
+import type { DocBlock } from '../context/DocBlocksContext';
 import {
-  beginNewDoc,
+  ReadOnlyExtension,
+  createDocTracker,
+  createSaveExtension,
+} from '../editor/hostExtensions';
+import { setOpenDocEditor } from './openEditor';
+import {
+  DocActions,
+  DocBlocks,
+  type DocAction,
+  type DocActionResult,
+  type DocActionTarget,
+} from './points';
+import {
   docId,
   isExampleDoc,
   replaceDoc,
   useDocsState,
   useOpenDoc,
-  type DocContent,
 } from './store';
-import {
-  documentYaml,
-  importIntoDoc,
-  sectionYaml,
-  specFileName,
-  sectionAt,
-  type DocImportWay,
-} from './spec';
+
+export {
+  ReadOnlyExtension,
+  SAVE_DELAY_MS,
+  createDocTracker,
+  createSaveExtension,
+} from '../editor/hostExtensions';
 
 const Editor = lazy(() => import('../editor/Editor'));
 
-/** How long typing must pause before a change is saved. */
-export const SAVE_DELAY_MS = 800;
+/** The octicons a header command may name, by name. */
+const HEADER_ICONS: Record<string, Icon> = {
+  download: DownloadIcon,
+  upload: UploadIcon,
+  'repo-forked': RepoForkedIcon,
+};
 
-/**
- * An extension that hands every content change to `save`, debounced. A
- * selection move is not a change: only updates with dirty nodes count.
- */
-export const createSaveExtension = (
-  save: (content: DocContent) => void,
-  delay = SAVE_DELAY_MS,
-) =>
-  defineExtension({
-    name: '@datalayer/docs/plugin/Save',
-    register: editor => {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const unregister = editor.registerUpdateListener(
-        ({ editorState, dirtyElements, dirtyLeaves }) => {
-          if (dirtyElements.size === 0 && dirtyLeaves.size === 0) {
-            return;
-          }
-          clearTimeout(timer);
-          timer = setTimeout(
-            () => save(editorState.toJSON() as unknown as DocContent),
-            delay,
-          );
-        },
-      );
-      return () => {
-        clearTimeout(timer);
-        unregister();
-      };
-    },
-  });
+/** A header entry with the command it names, as the header draws it. */
+export type DocHeaderEntry = {
+  id: string;
+  action: DocAction;
+  command: RegisteredCommand;
+  label: string;
+  enabled: boolean;
+};
 
-/** An extension that makes the editor read-only: what an example opens in. */
-export const ReadOnlyExtension = defineExtension({
-  name: '@datalayer/docs/plugin/ReadOnly',
-  editable: false,
-});
+/** What the header draws, in order: a button of its own, or a split button of entries. */
+export type DocHeaderItem =
+  | { kind: 'button'; entry: DocHeaderEntry }
+  | { kind: 'menu'; menu: string; entries: DocHeaderEntry[] };
 
-/** The top-level block a node sits in, by its place under the root. */
-const $topLevelIndex = (start: LexicalNode | null): number | undefined => {
-  let node = start;
-  if (!node || $isRootNode(node)) {
-    return undefined;
+/** Whether a command can run now: a predicate that throws says it cannot. */
+const enabledNow = (command: RegisteredCommand): boolean => {
+  if (!command.isEnabled) {
+    return true;
   }
-  let parent = node.getParent();
-  while (parent && !$isRootNode(parent)) {
-    node = parent;
-    parent = node.getParent();
+  try {
+    return command.isEnabled();
+  } catch {
+    return false;
   }
-  return parent ? node.getIndexWithinParent() : undefined;
 };
 
 /**
- * What the open editor holds now, for the header: its latest state (ahead of
- * the catalog while a save waits) and the top-level block last selected or
- * clicked — a click counts on a read-only example, where there is no caret.
+ * The header of a document, from what is contributed to `DocActions`: the
+ * entries shown for it, each with its command, those of one `menu` gathered
+ * where the first of them stands. An entry naming a command nobody
+ * registered is left out: its plugin is off.
  */
-export const createDocTracker = () => {
-  let latest: EditorState | undefined;
-  let block: number | undefined;
-  const extension = defineExtension({
-    name: '@datalayer/docs/plugin/Tracker',
-    register: editor =>
-      mergeRegister(
-        editor.registerUpdateListener(({ editorState }) => {
-          latest = editorState;
-          const at = editorState.read(() => {
-            const selection = $getSelection();
-            if ($isRangeSelection(selection)) {
-              return $topLevelIndex(selection.anchor.getNode());
-            }
-            if ($isNodeSelection(selection)) {
-              return $topLevelIndex(selection.getNodes()[0] ?? null);
-            }
-            return undefined;
-          });
-          if (at !== undefined) {
-            block = at;
-          }
-        }),
-        editor.registerCommand(
-          CLICK_COMMAND,
-          event => {
-            const target = event.target;
-            if (target instanceof Node) {
-              const at = $topLevelIndex($getNearestNodeFromDOMNode(target));
-              if (at !== undefined) {
-                block = at;
-              }
-            }
-            return false;
-          },
-          COMMAND_PRIORITY_LOW,
-        ),
-      ),
-  });
-  return {
-    extension,
-    content: (): DocContent | undefined =>
-      latest?.toJSON() as unknown as DocContent | undefined,
-    block: (): number | undefined => block,
-  };
+export const docHeaderItems = (
+  contributed: ReadonlyArray<{ id: string; value: DocAction }>,
+  commandOf: (id: string) => RegisteredCommand | undefined,
+  target: DocActionTarget,
+): DocHeaderItem[] => {
+  const items: DocHeaderItem[] = [];
+  for (const each of contributed) {
+    const command = commandOf(each.value.command);
+    if (!command || each.value.shown?.(target) === false) {
+      continue;
+    }
+    const entry: DocHeaderEntry = {
+      id: each.id,
+      action: each.value,
+      command,
+      label: each.value.label ?? command.name,
+      enabled: enabledNow(command),
+    };
+    const menu = each.value.menu;
+    if (menu === undefined) {
+      items.push({ kind: 'button', entry });
+      continue;
+    }
+    const known = items.find(
+      item => item.kind === 'menu' && item.menu === menu,
+    );
+    if (known && known.kind === 'menu') {
+      known.entries.push(entry);
+    } else {
+      items.push({ kind: 'menu', menu, entries: [entry] });
+    }
+  }
+  return items;
 };
-
-/** Hand the reader a file, as their browser downloads one. */
-const download = (name: string, text: string): void => {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/yaml' }));
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = name;
-  anchor.click();
-  URL.revokeObjectURL(url);
-};
-
-const EXPORT_OPTIONS: SplitButtonOption[] = [
-  {
-    value: 'document',
-    label: 'Export',
-    icon: DownloadIcon,
-    description: 'The whole document, as its YAML spec',
-  },
-  {
-    value: 'section',
-    label: 'Export this section',
-    icon: DownloadIcon,
-    description: 'The section the cursor is in (or last clicked), alone',
-    action: true,
-  },
-];
-
-const importOptions = (disabled: boolean): SplitButtonOption[] => [
-  {
-    value: 'replace',
-    label: 'Import',
-    icon: UploadIcon,
-    description: 'Replace the whole document with a document export',
-    disabled,
-  },
-  {
-    value: 'append',
-    label: 'Add its content',
-    icon: UploadIcon,
-    description: "Add a document export's blocks at the end",
-    action: true,
-    disabled,
-  },
-  {
-    value: 'section',
-    label: 'Add a section',
-    icon: UploadIcon,
-    description: 'Add a section export at the end',
-    action: true,
-    disabled,
-  },
-];
 
 export const DocsView = (): JSX.Element | null => {
   const open = useOpenDoc();
   const { browserKernel } = useDocsState();
   const id = open ? docId(open) : undefined;
   const revision = open?.revision ?? 0;
+  const platform = useReactorPlatform();
+  const actions = useContributions(DocActions);
+  // The blocks plugins add to the insert menus. The list is kept while its
+  // blocks are the same: the editor is rebuilt when it changes.
+  const contributedBlocks = useContributions(DocBlocks);
+  const held = useRef<readonly DocBlock[]>([]);
+  const nextBlocks = contributedBlocks.map(each => each.value);
+  if (
+    nextBlocks.length !== held.current.length ||
+    nextBlocks.some((block, index) => block !== held.current[index])
+  ) {
+    held.current = nextBlocks;
+  }
+  const blocks = held.current;
+  const example = open ? isExampleDoc(open) : false;
+  const tracker = useMemo(() => createDocTracker(), [id, revision]);
   // The state the editor starts from is read once per document: a save
   // rewrites the catalog's copy, and the editor must not be rebuilt for it.
   // Replaced by a command (an agent's), the document is read again: an editor
   // still on the old state would save it over the change.
-  const initial = useRef<{ key?: string; state?: string }>({});
+  const initial = useRef<{
+    key?: string;
+    state?: string;
+    blocks?: readonly DocBlock[];
+  }>({});
   const key = id ? `${id}@${revision}` : undefined;
   if (open && initial.current.key !== key) {
-    initial.current = { key, state: JSON.stringify(open.content) };
+    initial.current = { key, state: JSON.stringify(open.content), blocks };
+  } else if (open && initial.current.blocks !== blocks) {
+    // A plugin's blocks came or went, and the editor is rebuilt for them:
+    // from what it holds now, not from what the document opened with.
+    initial.current = {
+      key,
+      state: JSON.stringify(tracker.content() ?? open.content),
+      blocks,
+    };
   }
-  const example = open ? isExampleDoc(open) : false;
-  const tracker = useMemo(() => createDocTracker(), [id, revision]);
   const extensions = useMemo<AnyLexicalExtensionArgument[]>(
     () =>
       !id
@@ -261,53 +207,94 @@ export const DocsView = (): JSX.Element | null => {
             ],
     [id, revision, example, tracker],
   );
-  const [problem, setProblem] = useState<string>();
+  // The editor on screen, for the header's commands: its state is ahead of
+  // the catalog's while a save waits.
+  useEffect(
+    () =>
+      id
+        ? setOpenDocEditor({
+            id,
+            content: tracker.content,
+            block: tracker.block,
+          })
+        : undefined,
+    [id, tracker],
+  );
+  // A rebuilt editor drops the save that was waiting: what it held is saved.
+  const saved = useRef(blocks);
+  useEffect(() => {
+    if (saved.current === blocks) {
+      return;
+    }
+    saved.current = blocks;
+    const content = tracker.content();
+    if (id && !example && content) {
+      void replaceDoc(id, { content }, { revision }).catch(error =>
+        console.error(`[docs] ${id} was not saved`, error),
+      );
+    }
+  }, [blocks, id, example, revision, tracker]);
+  const [said, setSaid] = useState<{ error: boolean; text: string }>();
   // What went wrong belongs to the document it went wrong on.
-  useEffect(() => setProblem(undefined), [id]);
+  useEffect(() => setSaid(undefined), [id]);
   const file = useRef<HTMLInputElement>(null);
-  const way = useRef<DocImportWay>('replace');
+  const picking = useRef<DocHeaderEntry | undefined>(undefined);
   if (!open || !id) {
     return null;
   }
-  const content = (): DocContent => tracker.content() ?? open.content;
-  const exportAs = (what: string): void => {
-    try {
-      if (what === 'section') {
-        const at = tracker.block();
-        if (at === undefined) {
-          throw new Error(
-            'Which section? Put the cursor in it, or click it, then export it.',
-          );
-        }
-        const current = content();
-        download(
-          specFileName(id, sectionAt(current, at).title),
-          sectionYaml(current, at),
-        );
-      } else {
-        download(specFileName(id), documentYaml(open.title, content()));
-      }
-      setProblem(undefined);
-    } catch (error) {
-      setProblem((error as Error).message);
-    }
+  const items = docHeaderItems(actions, name => platform.getCommand(name), {
+    id,
+    entry: open,
+    example,
+  });
+  const execute = (entry: DocHeaderEntry, argument?: unknown): void => {
+    platform
+      .executeCommand<unknown, DocActionResult | undefined>(
+        entry.command.id,
+        argument,
+      )
+      .then(result =>
+        setSaid(
+          result?.message === undefined
+            ? undefined
+            : { error: false, text: result.message },
+        ),
+      )
+      .catch((error: unknown) =>
+        setSaid({
+          error: true,
+          text: error instanceof Error ? error.message : String(error),
+        }),
+      );
   };
-  const importAs = (next: string): void => {
-    way.current = next as DocImportWay;
-    file.current?.click();
+  const run = (entry: DocHeaderEntry): void => {
+    if (!entry.action.file) {
+      execute(entry);
+      return;
+    }
+    // The header asks for the file, and hands it to the command.
+    picking.current = entry;
+    if (file.current) {
+      file.current.accept = entry.action.file.accept;
+      file.current.setAttribute('aria-label', entry.action.file.label);
+      file.current.click();
+    }
   };
   const onFile = (event: ChangeEvent<HTMLInputElement>): void => {
     const chosen = event.target.files?.[0];
     event.target.value = '';
-    if (!chosen) {
+    const entry = picking.current;
+    if (!chosen || !entry) {
       return;
     }
     void chosen
       .text()
-      .then(text => importIntoDoc(id, text, way.current, content()))
-      .then(() => setProblem(undefined))
-      .catch((error: Error) => setProblem(error.message));
+      .then(text => execute(entry, { file: { name: chosen.name, text } }));
   };
+  const iconOf = (command: RegisteredCommand): Icon | undefined =>
+    typeof command.octicon === 'string'
+      ? HEADER_ICONS[command.octicon]
+      : undefined;
   return (
     <Box
       sx={{
@@ -325,42 +312,58 @@ export const DocsView = (): JSX.Element | null => {
         <Text as="h2" sx={{ fontSize: 3, fontWeight: 'bold', m: 0, flex: 1 }}>
           {open.title}
         </Text>
-        {example && (
-          <>
-            <Label variant="accent">Example, read-only</Label>
-            <Button
+        {example && <Label variant="accent">Example, read-only</Label>}
+        {items.map(item => {
+          if (item.kind === 'button') {
+            const { entry } = item;
+            return (
+              <Button
+                key={entry.id}
+                size="small"
+                variant={entry.action.primary ? 'primary' : 'default'}
+                leadingVisual={iconOf(entry.command)}
+                disabled={!entry.enabled}
+                data-command={entry.command.id}
+                onClick={() => run(entry)}
+              >
+                {entry.label}
+              </Button>
+            );
+          }
+          const options: SplitButtonOption[] = item.entries.map(
+            (entry, index) => ({
+              value: entry.id,
+              label: entry.label,
+              icon: iconOf(entry.command),
+              description: entry.command.description,
+              disabled: !entry.enabled,
+              ...(index > 0 ? { action: true } : {}),
+            }),
+          );
+          const pick = (value: string): void => {
+            const chosen = item.entries.find(entry => entry.id === value);
+            if (chosen) {
+              run(chosen);
+            }
+          };
+          return (
+            <SplitButton
+              key={`menu:${item.menu}`}
               size="small"
-              variant="primary"
-              leadingVisual={RepoForkedIcon}
-              onClick={() => beginNewDoc(open.slug)}
-            >
-              Make a copy
-            </Button>
-          </>
-        )}
-        <SplitButton
-          size="small"
-          aria-label="Export"
-          menuLabel="Export options"
-          options={EXPORT_OPTIONS}
-          onRun={exportAs}
-          onSelect={exportAs}
-        />
-        <SplitButton
-          size="small"
-          aria-label="Import"
-          menuLabel="Import options"
-          options={importOptions(example)}
-          disabled={example}
-          onRun={importAs}
-          onSelect={importAs}
-        />
+              aria-label={item.menu}
+              menuLabel={`${item.menu} options`}
+              options={options}
+              disabled={!item.entries[0].enabled}
+              onRun={pick}
+              onSelect={pick}
+            />
+          );
+        })}
         <input
           ref={file}
           type="file"
-          accept=".yaml,.yml,.json,application/yaml,application/json,text/yaml"
           hidden
-          aria-label="Document file to import"
+          aria-label="File to import"
           onChange={onFile}
         />
       </Box>
@@ -369,7 +372,9 @@ export const DocsView = (): JSX.Element | null => {
           An example, to read: Make a copy to edit it as your own document.
         </Text>
       )}
-      {problem && <Flash variant="danger">{problem}</Flash>}
+      {said && (
+        <Flash variant={said.error ? 'danger' : 'success'}>{said.text}</Flash>
+      )}
       {/* The editor's own skeleton waits inside it, for a collaborative room. */}
       {/* The editor reports itself to the Lexical context (useLexical). */}
       <LexicalProvider key={key}>
@@ -378,6 +383,7 @@ export const DocsView = (): JSX.Element | null => {
             id={id}
             initialEditorState={initial.current.state}
             extensions={extensions}
+            blocks={blocks}
             lite={browserKernel}
           />
         </Suspense>

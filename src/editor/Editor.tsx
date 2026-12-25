@@ -33,7 +33,11 @@ import { LexicalExtensionComposer } from '@lexical/react/LexicalExtensionCompose
 import { useExtensionComponent } from '@lexical/react/useExtensionComponent';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { INotebookContent } from '@jupyterlab/nbformat';
-import { useJupyter, OnSessionConnection, type Lite } from '@datalayer/jupyter-react';
+import {
+  useJupyter,
+  OnSessionConnection,
+  type Lite,
+} from '@datalayer/jupyter-react';
 import {
   CodeActionMenuPlugin,
   CommentPlugin,
@@ -59,6 +63,12 @@ import { commentTheme } from '../themes';
 import { DocumentSkeleton } from '../components/DocumentSkeleton';
 import { useLexical } from '../context';
 import { CommentsProvider } from '../context/CommentsContext';
+import {
+  DocBlocksContext,
+  checkDocBlocks,
+  docBlockExtensions,
+  type DocBlock,
+} from '../context/DocBlocksContext';
 import { ToolbarContext } from '../context/ToolbarContext';
 import { LexicalConfigProvider } from '../context/LexicalConfigContext';
 
@@ -84,6 +94,12 @@ type Props = {
    * Keep the array stable — the editor is rebuilt when it changes.
    */
   extensions?: AnyLexicalExtensionArgument[];
+  /**
+   * Blocks the host adds to the insert menus (the `/` menu and the toolbar's
+   * *Insert*), after the editor's own; the editor is built with the Lexical
+   * extensions they name. Keep the array stable, as `extensions`.
+   */
+  blocks?: readonly DocBlock[];
   collaboration?: {
     id: string;
     websocketUrl: string;
@@ -101,6 +117,8 @@ type Props = {
     onInitialization?: (isInitialized: boolean) => void;
   };
 };
+
+const NO_BLOCKS: readonly DocBlock[] = [];
 
 export const EDITOR_NAMESPACE = 'Jupyter Lexical Example';
 
@@ -296,8 +314,23 @@ export function EditorContainer(props: Props) {
 }
 
 export function Editor(props: Props) {
-  const { id, serviceManager, collaboration, initialEditorState, extensions } =
-    props;
+  const {
+    id,
+    serviceManager,
+    collaboration,
+    initialEditorState,
+    extensions,
+    blocks = NO_BLOCKS,
+  } = props;
+
+  // The host's extensions, then what its blocks need: stable while both are.
+  const allExtensions = useMemo(() => {
+    checkDocBlocks(blocks);
+    const needed = docBlockExtensions(blocks).filter(
+      extension => !extensions?.includes(extension),
+    );
+    return needed.length ? [...(extensions ?? []), ...needed] : extensions;
+  }, [extensions, blocks]);
 
   // In collaboration mode, initial content must go through the collaboration
   // bootstrap path so all peers stay aligned.
@@ -305,9 +338,9 @@ export function Editor(props: Props) {
     () =>
       createEditorExtension(
         collaboration ? undefined : initialEditorState,
-        extensions,
+        allExtensions,
       ),
-    [collaboration, initialEditorState, extensions],
+    [collaboration, initialEditorState, allExtensions],
   );
 
   // The content editable is rendered by EditorContainer, where the floating
@@ -315,11 +348,13 @@ export function Editor(props: Props) {
   const content = (
     <LexicalExtensionComposer extension={extension} contentEditable={null}>
       <CommentsProvider>
-        <ToolbarContext>
-          <div className="editor-shell">
-            <EditorContainer {...props} />
-          </div>
-        </ToolbarContext>
+        <DocBlocksContext.Provider value={blocks}>
+          <ToolbarContext>
+            <div className="editor-shell">
+              <EditorContainer {...props} />
+            </div>
+          </ToolbarContext>
+        </DocBlocksContext.Provider>
       </CommentsProvider>
     </LexicalExtensionComposer>
   );

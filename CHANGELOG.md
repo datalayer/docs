@@ -2,6 +2,44 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 1.0.7
+
+### Changed
+
+- **A document file is `<name>.docs`**: the store of `datalayer docs`
+  (`~/.datalayer/docs`) keeps `collection/slug.docs`, `docs new notes.docs`
+  and `docs server notes.docs` take a `.docs` file, and the header's
+  _Export_ downloads `<id>.docs`. The content is the JSON it was (`title`
+  and `content`; an editor state alone reads too). `.json`, `.lexical` and
+  `.dlex` are not read any more: the store lists only `.docs` files and a
+  command given another name refuses it. `datalayer docs migrate` renames the
+  store's earlier files that hold a document (`--dry-run` to see them first;
+  it overwrites nothing and can be run again).
+- **_Export_ downloads the document's `.docs` file** (JSON, what the store
+  keeps) where it downloaded a YAML spec named `.doc.yaml`. _Export this
+  section_ is the YAML it was, and _Import_ reads `.docs` files and YAML or
+  JSON specs.
+- **The header's buttons come from a plugin**: a host installs
+  `docsShellPlugins()` (the docs plugin and `DocsToolbarPlugin`) where it
+  installed `DocsPlugin`; `DocsPlugin` alone shows a header with no button.
+
+### Added
+
+- **`datalayer.docs.block` (`DocBlocks`)**: a plugin registers its own block
+  for the editor's `/` menu and its toolbar's _Insert_: a title, keywords, an
+  octicon, the Lexical extensions it needs and what inserting it does. The
+  editor takes the same records as its `blocks` prop.
+- **`datalayer.docs.action` (`DocActions`)** and `DocsToolbarPlugin`:
+  Export, Export this section, the three Import ways and Make a copy are
+  Reactor commands (`docs.export`, `docs.exportSection`, `docs.import`,
+  `docs.importContent`, `docs.importSection`, `docs.copyExample`: a palette
+  or an agent runs them) contributed to the header, which draws what is
+  contributed; another plugin adds a button or a menu entry the same way.
+- **`DocEditor`** (`@datalayer/docs/lib/embed`): the editor as one component
+  for a host that holds the document (an IDE's webview, a desktop app): a
+  document in, its changes out, with `parseDocsFile`, `serializeDocsFile`,
+  `isDocsFileName` and `DOCS_FILE_EXTENSION` for the file's text.
+
 ## 1.0.4
 
 ### Added

@@ -5,10 +5,13 @@
  */
 
 /**
- * A document as a file: its YAML spec, to export and import.
+ * A document as a file, to export and import.
  *
- * A spec is the document's own serialized form, its Lexical editor state,
- * with what it is and its title:
+ * A whole document is exported as its `.docs` file (`<id>.docs`: the JSON
+ * the store keeps, its `title` beside its `content`; see `embed/docsFile`).
+ * A section is exported as a YAML spec, and a document may be imported from
+ * one too. A spec is the document's own serialized form, its Lexical editor
+ * state, with what it is and its title:
  *
  * ```yaml
  * kind: document        # or section: one section of a document
@@ -21,13 +24,15 @@
  * next heading of the same level or above, or the block alone when no heading
  * comes before it. Its spec is a document whose root holds those blocks only.
  *
- * A file is read as YAML, so a JSON one reads too. Each way of importing
+ * A file is read as YAML, so a JSON one reads too; one that names no `kind`
+ * and holds a document (a `.docs` file) is a document. Each way of importing
  * takes one kind, and refuses the other with a sentence saying which way does.
  *
  * @module plugin/spec
  */
 
 import { parse, stringify } from 'yaml';
+import { DOCS_FILE_EXTENSION, serializeDocsFile } from '../embed/docsFile';
 import {
   docById,
   isDocContent,
@@ -140,6 +145,10 @@ const toYaml = (spec: DocSpec): string => stringify(spec, { lineWidth: 0 });
 export const documentYaml = (title: string, content: DocContent): string =>
   toYaml({ kind: 'document', title, content });
 
+/** A whole document as its `.docs` file: what *Export* downloads, and the store keeps. */
+export const documentFile = (title: string, content: DocContent): string =>
+  serializeDocsFile({ title, content });
+
 /** The spec of the section holding the top-level block at `index`, as YAML. */
 export const sectionYaml = (content: DocContent, index: number): string => {
   const section = sectionAt(content, index);
@@ -150,11 +159,11 @@ export const sectionYaml = (content: DocContent, index: number): string => {
   });
 };
 
-/** A file name from a document's id: `collection/slug` reads `collection-slug`. */
+/** A file name from a document's id (`collection/slug` reads `collection-slug`): `<id>.docs`, or a section's `<id>.<section>.section.yaml`. */
 export const specFileName = (id: string, section?: string): string => {
   const base = id.replace(/[^A-Za-z0-9._-]+/g, '-');
   if (section === undefined) {
-    return `${base}.doc.yaml`;
+    return `${base}${DOCS_FILE_EXTENSION}`;
   }
   const part =
     section
@@ -184,7 +193,14 @@ export const parseDocSpec = (text: string): DocSpec => {
       'This file is not a document export: it should hold `kind`, `title` and `content`.',
     );
   }
-  const { kind, title, content } = value as Record<string, unknown>;
+  const said = value as Record<string, unknown>;
+  // A `.docs` file names no kind: the stored document, or its editor state alone.
+  const { kind, title, content } =
+    said.kind !== undefined
+      ? said
+      : isDocContent(said)
+        ? { kind: 'document', title: undefined, content: said }
+        : { ...said, kind: 'document' };
   if (kind !== 'document' && kind !== 'section') {
     throw new Error(
       'This file is not a document export: its `kind` should be `document` or `section`.',

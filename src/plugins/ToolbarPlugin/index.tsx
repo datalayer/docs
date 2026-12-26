@@ -1112,12 +1112,17 @@ export function ToolbarPlugin({
             label: DESIGN_SVG_BLOCK_TITLE,
             icon: ImageIcon,
             onClick: () =>
-              showModal('Insert a Design SVG', onClose => (
-                <InsertDesignSvgDialog
-                  activeEditor={activeEditor}
-                  onClose={onClose}
-                />
-              )),
+              showModal(
+                'Insert a Design SVG',
+                onClose => (
+                  <InsertDesignSvgDialog
+                    activeEditor={activeEditor}
+                    onClose={onClose}
+                  />
+                ),
+                false,
+                'xlarge',
+              ),
           },
           {
             key: 'spreadsheet',

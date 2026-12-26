@@ -6,16 +6,22 @@
 
 import type { JSX } from 'react';
 import { useCallback, useMemo, useState } from 'react';
-import Modal from '../components/Modal';
+import Modal, { type ModalWidth } from '../components/Modal';
 
 export const useModal = (): [
   JSX.Element | null,
-  (title: string, showModal: (onClose: () => void) => JSX.Element) => void,
+  (
+    title: string,
+    showModal: (onClose: () => void) => JSX.Element,
+    closeOnClickOutside?: boolean,
+    width?: ModalWidth,
+  ) => void,
 ] => {
   const [modalContent, setModalContent] = useState<null | {
     closeOnClickOutside: boolean;
     content: JSX.Element;
     title: string;
+    width?: ModalWidth;
   }>(null);
   const onClose = useCallback(() => {
     setModalContent(null);
@@ -24,12 +30,13 @@ export const useModal = (): [
     if (modalContent === null) {
       return null;
     }
-    const { title, content, closeOnClickOutside } = modalContent;
+    const { title, content, closeOnClickOutside, width } = modalContent;
     return (
       <Modal
         onClose={onClose}
         title={title}
         closeOnClickOutside={closeOnClickOutside}
+        width={width}
       >
         {content}
       </Modal>
@@ -41,11 +48,13 @@ export const useModal = (): [
 
       getContent: (onClose: () => void) => JSX.Element,
       closeOnClickOutside = false,
+      width?: ModalWidth,
     ) => {
       setModalContent({
         closeOnClickOutside,
         content: getContent(onClose),
         title,
+        width,
       });
     },
     [onClose],

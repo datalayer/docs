@@ -91,7 +91,7 @@ export function DesignSvgPicker({
             aria-label={DECKS_DESIGN_SVG_PROVIDER}
             sx={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
+              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
               gap: 2,
               maxHeight: '60vh',
               overflowY: 'auto',

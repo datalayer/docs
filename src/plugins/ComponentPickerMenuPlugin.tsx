@@ -316,9 +316,14 @@ export const ComponentPickerMenuPlugin = ({
           'datalayer',
         ],
         onSelect: () =>
-          showModal('Insert a Design SVG', onClose => (
-            <InsertDesignSvgDialog activeEditor={editor} onClose={onClose} />
-          )),
+          showModal(
+            'Insert a Design SVG',
+            onClose => (
+              <InsertDesignSvgDialog activeEditor={editor} onClose={onClose} />
+            ),
+            false,
+            'xlarge',
+          ),
       }),
       // A workbook drawn and edited in place by @datalayer/cells.
       new ComponentPickerOption('Spreadsheet', {

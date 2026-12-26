@@ -11,8 +11,9 @@
  * The deck is `@datalayer/decks`' own renderer in a 16:9 frame; click it,
  * then the arrow keys, space or Page Up/Down move it, Home and End go to
  * its ends. Where the document is editable, a toggle above it shows the
- * deck's own controls — `DeckView` with every one of `DECK_CONTROLS`:
- * thumbnails and the slide sorter, notes, export and import, present, draw,
+ * deck's own controls — `DeckView` with `BLOCK_DECK_CONTROLS`, every one of
+ * `DECK_CONTROLS` but the thumbnails (the block is narrower than a page), each
+ * button its icon alone (its word its tooltip): notes, export and import, present, draw,
  * appearance, the deck's fields, template, slides, layout and Edit slide,
  * and its texts edited in place — and hides them again. Every change made
  * with them is written back to the block, so the document saves the deck
@@ -106,6 +107,14 @@ function useDeckKeys(deck: { current: DeckApi | null }, drawn: boolean) {
   }, [deck, drawn]);
   return frame;
 }
+
+/**
+ * The deck's controls in a block: all of them but the thumbnails, which take
+ * a column the document's width cannot spare.
+ */
+export const BLOCK_DECK_CONTROLS = DECK_CONTROLS.filter(
+  control => control !== 'thumbnails',
+);
 
 /**
  * The deck's controls in the document's theme.
@@ -222,11 +231,12 @@ export default function DeckComponent({
           <InDocumentTheme store={themeStore}>
             <DeckView
               spec={spec}
-              controls={DECK_CONTROLS}
+              controls={BLOCK_DECK_CONTROLS}
               onSpecChange={save}
               editText
               wide
               wrapControls
+              markControls
               slide={slide}
               onSlideChange={setSlide}
             />

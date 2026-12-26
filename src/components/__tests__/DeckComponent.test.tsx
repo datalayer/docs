@@ -30,6 +30,7 @@ type ViewProps = {
   controls: readonly string[];
   onSpecChange?: (spec: unknown) => void;
   editText?: boolean;
+  markControls?: boolean;
   slide?: number;
 };
 
@@ -148,14 +149,15 @@ describe('the deck block', () => {
     expect(container!.querySelector('[data-testid=view]')).not.toBeNull();
     expect(container!.querySelector('[data-testid=renderer]')).toBeNull();
     const view = views[views.length - 1];
+    // Every control but the thumbnails, each its icon alone.
     expect(view.controls).toEqual([
-      'thumbnails',
       'present',
       'template',
       'layout',
       'edit',
     ]);
     expect(view.editText).toBe(true);
+    expect(view.markControls).toBe(true);
     expect(view.slide).toBe(1);
 
     // A change made with the controls is the block's.

@@ -2,6 +2,14 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 1.0.12
+
+### Changed
+
+- **Insert a Design SVG opens wider.** The picker is an extra-large dialog
+  with four illustrations per row. `Modal` takes a `width`, and `useModal`'s
+  `showModal` passes it.
+
 ## 1.0.11
 
 ### Added

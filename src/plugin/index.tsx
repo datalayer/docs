@@ -178,7 +178,7 @@ export const DocsPlugin = definePlugin<
   ReactorReactOutput
 >({
   name: DOCS_PLUGIN_NAME,
-  version: '1.0.11',
+  version: '1.0.12',
   displayName: 'Docs',
   description:
     'Rich documents with live Jupyter cells: list them, open one, make a new one.',

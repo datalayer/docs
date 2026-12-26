@@ -57,6 +57,7 @@ import { CollapsibleExtension } from './CollapsibleExtension';
 import { CommentExtension } from './CommentExtension';
 import { ComponentPickerMenuExtension } from './ComponentPickerMenuExtension';
 import { DeckExtension } from './DeckExtension';
+import { DesignSvgExtension } from './DesignSvgExtension';
 import { EquationsExtension } from './EquationsExtension';
 import { ExcalidrawExtension } from './ExcalidrawExtension';
 import { ExecutionTreeExtension } from './ExecutionTreeExtension';
@@ -100,6 +101,7 @@ export const JupyterLexicalExtension = defineExtension({
     CollapsibleExtension,
     ExcalidrawExtension,
     DeckExtension,
+    DesignSvgExtension,
     SpreadsheetExtension,
     ExecutionTreeExtension,
     AutoEmbedExtension,

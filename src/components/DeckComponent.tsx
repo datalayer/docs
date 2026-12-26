@@ -20,6 +20,15 @@
  * with everything else. The deck stays on the slide it was on, either way.
  * Read only, the deck is drawn alone.
  *
+ * In a Reactor host, the components plugins contribute to the decks'
+ * `DeckComponents` point are nameable by the block's slides, as in the
+ * decks view: the Datalayer design illustrations when the host lists
+ * `@datalayer/decks/plugin/design-svg`, offered under *Datalayer Design SVG*
+ * by *Edit slide* and drawn by any slide that names one. Reading the point
+ * is what fetches that lazy plugin, so a document with no deck never
+ * downloads an illustration. Outside a Reactor host, the block names what
+ * its host registered with `registerDeckComponents`.
+ *
  * Loaded on demand by `DeckNode`, with the renderer it brings.
  *
  * @module components/DeckComponent
@@ -44,6 +53,8 @@ import {
   type DeckSpec,
   type DecksTheme,
 } from '@datalayer/decks';
+import { useContributedDeckComponents } from '@datalayer/decks/plugin';
+import { useOptionalReactorPlatform } from '@datalayer/reactor/react';
 import {
   useDocThemeStore,
   type DocThemeStore,
@@ -161,6 +172,15 @@ function InDocumentTheme({
   );
 }
 
+/**
+ * The components plugins contributed to the decks' point, folded into the
+ * decks' registry while the block is drawn. Rendered only in a Reactor host.
+ */
+function ContributedDeckComponents(): null {
+  useContributedDeckComponents();
+  return null;
+}
+
 export default function DeckComponent({
   className,
   format,
@@ -170,6 +190,7 @@ export default function DeckComponent({
   const [editor] = useLexicalComposerContext();
   const isEditable = useLexicalEditable();
   const themeStore = useDocThemeStore();
+  const reactor = useOptionalReactorPlatform();
   const [controlsShown, setControlsShown] = useState(false);
   const working = isEditable && controlsShown;
   // 1-based, as both the renderer and the view count it.
@@ -209,6 +230,7 @@ export default function DeckComponent({
         data-lexical-deck-block=""
         style={{ position: 'relative', width: '100%' }}
       >
+        {reactor && <ContributedDeckComponents />}
         {isEditable && (
           <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
             <IconButton

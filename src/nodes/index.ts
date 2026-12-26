@@ -7,6 +7,7 @@
 export * from './CommentThreadNode';
 export * from './CounterNode';
 export * from './DeckNode';
+export * from './DesignSvgNode';
 export * from './EquationNode';
 export * from './ExcalidrawNode';
 export * from './ExecutionTreeNode';

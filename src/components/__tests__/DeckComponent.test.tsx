@@ -15,6 +15,11 @@
  * what they change is written to the block. Read only there is no toggle,
  * and the deck is drawn alone. The decks package is stood in for: what is
  * tested is what the block hands it.
+ *
+ * In a Reactor host the block folds the components plugins contributed to
+ * the decks' point (the design SVGs among them) into the decks' registry, so
+ * Edit slide offers them and the slides draw them; outside one it does not
+ * ask the platform.
  */
 
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
@@ -58,6 +63,25 @@ jest.mock(
   { virtual: true },
 );
 
+let platform: object | null = null;
+let contributedReads = 0;
+
+jest.mock(
+  '@datalayer/decks/plugin',
+  () => ({
+    __esModule: true,
+    useContributedDeckComponents: () => {
+      contributedReads += 1;
+    },
+  }),
+  { virtual: true },
+);
+
+jest.mock('@datalayer/reactor/react', () => ({
+  __esModule: true,
+  useOptionalReactorPlatform: () => platform,
+}));
+
 import DeckComponent from '../DeckComponent';
 import { $createDeckNode, DeckNode, newDeckSpec } from '../../nodes/DeckNode';
 
@@ -74,6 +98,8 @@ afterEach(() => {
   root = null;
   container = null;
   views.length = 0;
+  platform = null;
+  contributedReads = 0;
 });
 
 /** The block, for the deck node the document holds. */
@@ -181,6 +207,22 @@ describe('the deck block', () => {
     expect(toggle()).toBeNull();
     expect(container!.querySelector('[data-testid=renderer]')).not.toBeNull();
     expect(views).toHaveLength(0);
+  });
+
+  it('folds the components plugins contributed into the decks, in a Reactor host', async () => {
+    platform = {};
+    await mount(true);
+    expect(contributedReads).toBeGreaterThan(0);
+    // With the controls shown too: Edit slide lists them.
+    const before = contributedReads;
+    await act(async () => toggle()!.click());
+    expect(container!.querySelector('[data-testid=view]')).not.toBeNull();
+    expect(contributedReads).toBeGreaterThan(before);
+  });
+
+  it('asks no platform for components outside a Reactor host', async () => {
+    await mount(true);
+    expect(contributedReads).toBe(0);
   });
 
   it('has no specification dialog any more', async () => {

@@ -22,6 +22,7 @@ export * from './CollapsibleExtension';
 export * from './CommentExtension';
 export * from './ComponentPickerMenuExtension';
 export * from './DeckExtension';
+export * from './DesignSvgExtension';
 export * from './EquationsExtension';
 export * from './ExcalidrawExtension';
 export * from './ExecutionTreeExtension';

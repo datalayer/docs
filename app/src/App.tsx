@@ -7,7 +7,8 @@
 /**
  * The Docs shell: the reactor shell plugin, the docs plugin, and the plugins
  * every Reactor host is better with — the manager, the palette, the theme and
- * the appearance menu.
+ * the appearance menu — and the Datalayer design illustrations, for the
+ * slides of a document's deck blocks.
  *
  * The Docs agent is one of the plugins, as in the Decks and Cells shells: a
  * chat that works on the documents through their own commands, once the person
@@ -39,6 +40,7 @@ import {
 import { ShellPlugin } from '@datalayer/reactor-shell';
 import { PluginsManagerPlugin } from '@datalayer/reactor-manager';
 import { CommandsPlugin } from '@datalayer/reactor-commands';
+import { DecksDesignSvgPlugin } from '@datalayer/decks/plugin/design-svg';
 import { SpacesPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/spaces';
 import {
   PageAgentPlugin,
@@ -109,6 +111,10 @@ const createReactor = (config: DocsHostConfig) =>
       backendUrl: BACKEND_URL,
       browserKernel: true,
     }),
+    // The Datalayer design illustrations as components a deck block's
+    // slides may name, offered by its Edit slide panel: fetched when a deck
+    // block first reads the decks' components point.
+    DecksDesignSvgPlugin,
     configurePlugin(PageAgentPlugin, {
       agent: DOCS_AGENT,
       inferenceUrl: config.aiInferenceUrl,

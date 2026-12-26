@@ -323,10 +323,11 @@ function nodeTypesOf(extension: AnyLexicalExtension): Set<string> {
 describe('the bundled document', () => {
   // Walked rather than built: building the bundle needs a React host for
   // its plug-ins, and which nodes it brings does not.
-  it('has the video, Loom and deck blocks', () => {
+  it('has the video, Loom, deck and design SVG blocks', () => {
     const types = nodeTypesOf(JupyterLexicalExtension);
     expect(types.has(LoomNode.getType())).toBe(true);
     expect(types.has(DeckNode.getType())).toBe(true);
+    expect(types.has('design-svg')).toBe(true);
     expect(types.has('video')).toBe(true);
   });
 });

@@ -25,6 +25,10 @@ import { $isHeadingNode } from '@lexical/rich-text';
 import { INSERT_COLLAPSIBLE_COMMAND } from '../CollapsiblePlugin';
 import { INSERT_EXCALIDRAW_COMMAND } from '../excalidraw/ExcalidrawPlugin';
 import { INSERT_DECK_COMMAND } from '../../extensions/DeckExtension';
+import {
+  DESIGN_SVG_BLOCK_TITLE,
+  InsertDesignSvgDialog,
+} from '../../components/InsertDesignSvgDialog';
 import { INSERT_LOOM_COMMAND } from '../../extensions/LoomExtension';
 import { INSERT_SPREADSHEET_COMMAND } from '../../extensions/SpreadsheetExtension';
 import { INSERT_VIDEO_COMMAND } from '../../extensions/VideoExtension';
@@ -75,6 +79,7 @@ import {
   FileMediaIcon,
   HistoryIcon,
   HorizontalRuleIcon,
+  ImageIcon,
   ItalicIcon,
   LinkIcon,
   ListOrderedIcon,
@@ -1100,6 +1105,19 @@ export function ToolbarPlugin({
             icon: FileMediaIcon,
             onClick: () =>
               activeEditor.dispatchCommand(INSERT_DECK_COMMAND, undefined),
+          },
+          // An SVG of the Datalayer design library, picked from its thumbnails.
+          {
+            key: 'design-svg',
+            label: DESIGN_SVG_BLOCK_TITLE,
+            icon: ImageIcon,
+            onClick: () =>
+              showModal('Insert a Design SVG', onClose => (
+                <InsertDesignSvgDialog
+                  activeEditor={activeEditor}
+                  onClose={onClose}
+                />
+              )),
           },
           {
             key: 'spreadsheet',

@@ -32,6 +32,10 @@ import { $setBlocksType } from '@lexical/selection';
 import { INSERT_COLLAPSIBLE_COMMAND } from './CollapsiblePlugin';
 import { INSERT_EXCALIDRAW_COMMAND } from './excalidraw';
 import { INSERT_DECK_COMMAND } from '../extensions/DeckExtension';
+import {
+  DESIGN_SVG_BLOCK_TITLE,
+  InsertDesignSvgDialog,
+} from '../components/InsertDesignSvgDialog';
 import { INSERT_LOOM_COMMAND } from '../extensions/LoomExtension';
 import { INSERT_SPREADSHEET_COMMAND } from '../extensions/SpreadsheetExtension';
 import { INSERT_VIDEO_COMMAND } from '../extensions/VideoExtension';
@@ -53,6 +57,7 @@ import {
   DeviceCameraVideoIcon,
   FileMediaIcon,
   HashIcon,
+  ImageIcon,
   ListOrderedIcon,
   ListUnorderedIcon,
   MoveToEndIcon,
@@ -298,6 +303,22 @@ export const ComponentPickerMenuPlugin = ({
         icon: <FileMediaIcon size={16} />,
         keywords: ['deck', 'slide', 'slides', 'presentation', 'pitch'],
         onSelect: () => editor.dispatchCommand(INSERT_DECK_COMMAND, undefined),
+      }),
+      // An SVG of the Datalayer design library, picked from its thumbnails.
+      new ComponentPickerOption(DESIGN_SVG_BLOCK_TITLE, {
+        icon: <ImageIcon size={16} />,
+        keywords: [
+          'svg',
+          'design',
+          'illustration',
+          'drawing',
+          'picture',
+          'datalayer',
+        ],
+        onSelect: () =>
+          showModal('Insert a Design SVG', onClose => (
+            <InsertDesignSvgDialog activeEditor={editor} onClose={onClose} />
+          )),
       }),
       // A workbook drawn and edited in place by @datalayer/cells.
       new ComponentPickerOption('Spreadsheet', {

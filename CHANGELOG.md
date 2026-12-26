@@ -2,6 +2,25 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 1.0.11
+
+### Added
+
+- **A Design SVG block.** *Design SVG* in the `/` menu and the Insert menu
+  opens a searchable picker over the Datalayer design illustrations (those
+  of `@datalayer/decks/plugin/design-svg`) and inserts the one picked. The
+  document keeps its name; it is drawn in the document's theme, and
+  *Change* picks another where the document is editable.
+- **A deck block offers the design illustrations.** Inside a Reactor host,
+  *Edit slide* lists them under *Datalayer Design SVG* and a slide that
+  names one draws it, with the deck's controls shown or hidden.
+
+### Changed
+
+- **The deck block's controls are icons alone, without the thumbnails.**
+  Each button keeps its name as its tooltip; the thumbnails column, which
+  the document's width cannot spare, is left out.
+
 ## 1.0.10
 
 ### Fixed

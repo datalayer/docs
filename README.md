@@ -383,8 +383,12 @@ Three block types come with the bundle, and with `/` in the editor:
   shows it. Pasting a Loom address offers to embed it.
 - **Deck Slide** (`DeckExtension`, `DeckNode`): a deck drawn by
   `@datalayer/decks` from its `DeckSpec`, one title slide to begin with.
-  Double-click it to edit the specification as JSON; Save checks it with
-  `validateDeckSpec` and keeps it only when it has no errors.
+  Where the document is editable, the tools button above it shows the deck's
+  own controls (every one of `DECK_CONTROLS`: thumbnails and the slide
+  sorter, notes, export and import, present, draw, appearance, the deck's
+  fields, template, slides, layout, Edit slide, and its texts edited in
+  place) and hides them again; every change made with them is kept in the
+  block. Read only, the deck is drawn alone.
 
 Recording with Loom needs a Loom **public app id**. This package keeps none; the host
 gives it from its own configuration:

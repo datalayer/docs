@@ -10,8 +10,8 @@
  *
  * The block keeps the deck's specification — a `DeckSpec`, the same JSON a
  * deck in the Datalayer library is — and draws it in a 16:9 frame. A new
- * block holds one title slide; double-clicking it opens the specification
- * for editing, checked with `validateDeckSpec` before it is kept.
+ * block holds one title slide; where the document is editable, the toggle
+ * above it shows the deck's own controls, and what they change is kept.
  *
  * The renderer (Reveal.js, Mermaid and the slide library) is fetched when a
  * deck is first drawn, not with the editor: an editor that never shows a
@@ -49,7 +49,7 @@ export function newDeckSpec(): DeckSpec {
       {
         type: 'title',
         title: 'A new slide',
-        meta: 'Double-click to edit its specification',
+        meta: "Show the deck's controls to edit it",
       },
     ],
   };

@@ -109,7 +109,7 @@ const INITIAL_STATE = JSON.stringify({
       ),
       { type: 'loom', version: 1, format: '', url: '' },
       paragraph(
-        'A deck: click it, then the arrow keys move it; double-click it to edit its specification, and Save redraws it.',
+        "A deck: click it, then the arrow keys move it; the tools button above it shows the deck's controls (thumbnails, present, draw, template, layout, edit slide…), and every change is kept in the document.",
       ),
       {
         type: 'deck',
@@ -121,7 +121,7 @@ const INITIAL_STATE = JSON.stringify({
             {
               type: 'title',
               title: 'Decks in a document',
-              meta: 'Double-click to edit the specification',
+              meta: "The tools button above shows the deck's controls",
             },
             {
               type: 'bullets',
@@ -129,8 +129,8 @@ const INITIAL_STATE = JSON.stringify({
               items: [
                 'Draws a `DeckSpec` with **@datalayer/decks**',
                 'Click it, then the arrow keys to move',
-                'Double-click it, or its pencil, to edit the JSON',
-                'Save checks the specification first and says what is wrong',
+                "Its tools button shows the deck's own controls",
+                'Every change made with them is kept in the document',
               ],
             },
             {
@@ -192,7 +192,7 @@ export const LexicalBlocks = () => (
         </Heading>
         <Text as="p" sx={{ m: 0, color: 'var(--fgColor-muted)' }}>
           Record a video in the page, or with your Loom account; draw a deck and
-          edit its specification; edit a spreadsheet in place.
+          work on it with its controls; edit a spreadsheet in place.
           {LOOM_PUBLIC_APP_ID
             ? ''
             : ' Loom recording is off: put LOOM_PUBLIC_APP_ID=… in packages/lexical/.env.local, or in the shell, and restart the dev server.'}

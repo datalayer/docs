@@ -2,6 +2,42 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 1.0.10
+
+### Fixed
+
+- **The `/` menu has the keyboard while it is open.** Its highlighted
+  option was drawn like any other (its background, a Primer theme key,
+  resolved to nothing), so after ArrowDown the menu looked unfocused; and
+  the first ArrowDown from _Jupyter Cell_ rested on the disabled _Marimo
+  Cell_, highlighting nothing at all. The highlighted option now has a
+  background and an accent bar, the arrows pass over a disabled option,
+  and the menu's ArrowDown, ArrowUp, Enter, Tab and Escape are registered
+  at the critical priority, so no block's own arrow handling (a code
+  block, a collapsible, a layout, a table) moves the caret instead.
+- **What is typed after `/` is no longer seen in the document** while the
+  menu is open: it is shown at the top of the menu, as its filter, and
+  hidden where it was typed (drawn transparent through a CSS highlight; the
+  document itself is unchanged). Escape, or closing the menu without a
+  pick, shows it again as it was typed; a pick removes it, as before; with
+  nothing matching, no menu is drawn and the text stays visible.
+
+### Changed
+
+- **The deck block's button toggles the deck's own controls** instead of
+  opening its specification as JSON. Where the document is editable, the
+  tools button above a deck shows `@datalayer/decks`' `DeckView` with every
+  control (thumbnails and the slide sorter, notes, export and import,
+  present, draw, appearance, the deck's fields, template, slides, layout,
+  Edit slide, and its texts edited in place), in the document's theme, and
+  hides them again; every change made with them is written to the block.
+  Read only, the deck is drawn alone. The JSON dialog, and double-clicking
+  a deck to open it, are gone: the deck's own _Deck_ and _Edit slide_
+  panels read and change its specification.
+- The `/` menu's drawing and keys live in one module
+  (`plugins/BlockPickerMenu`), and the spreadsheet and deck blocks keep
+  their events from the editor through one hook (`useKeptEvents`).
+
 ## 1.0.9
 
 ### Added

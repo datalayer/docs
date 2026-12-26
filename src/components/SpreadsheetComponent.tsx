@@ -14,9 +14,9 @@
  * document saves the workbook with everything else. Read-only, the
  * toolbar and the formula bar are not shown and nothing can change.
  *
- * The grid keeps its keys, pointer, clipboard and typing to itself: the
- * editor around it would otherwise move its caret, delete the block or take
- * the text typed into a cell.
+ * The grid keeps its keys, pointer, clipboard and typing to itself
+ * (`useKeptEvents`): the editor around it would otherwise move its caret,
+ * delete the block or take the text typed into a cell.
  *
  * Loaded on demand by `SpreadsheetNode`, with the spreadsheet it brings.
  *
@@ -30,7 +30,7 @@ import { Box, Card } from '@datalayer/primer-addons';
 import { BlockWithAlignableContents } from '@lexical/react/LexicalBlockWithAlignableContents';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { useLexicalEditable } from '@lexical/react/useLexicalEditable';
-import { $getNodeByKey, stopLexicalPropagation } from 'lexical';
+import { $getNodeByKey } from 'lexical';
 import {
   CellsProvider,
   Spreadsheet,
@@ -40,6 +40,7 @@ import {
 import { CellsChartsPlugin } from '@datalayer/cells/charts';
 import { FormulaBar, SheetTabs, Toolbar } from '@datalayer/cells/chrome';
 import { $isSpreadsheetNode } from '../nodes/SpreadsheetNode';
+import { useKeptEvents } from './useKeptEvents';
 
 type SpreadsheetComponentProps = Readonly<{
   className: Readonly<{ base: string; focus: string }>;
@@ -52,51 +53,6 @@ type SpreadsheetComponentProps = Readonly<{
 /** How long after the last change the workbook is written to the block. */
 const WRITE_DELAY_MS = 300;
 
-/**
- * The events the grid handles itself, kept from the editor around it.
- *
- * The editor listens on its root, which the block sits in, and React — the
- * grid's own handlers — further up still, so stopping them on the way up
- * would silence the grid too. They are marked instead: Lexical's root
- * listeners pass over an event marked handled, and React still gets it.
- */
-const GRID_EVENTS = [
-  'keydown',
-  'pointerdown',
-  'click',
-  'beforeinput',
-  'input',
-  'compositionstart',
-  'compositionend',
-  'copy',
-  'cut',
-  'paste',
-  'drop',
-  'dragstart',
-  'dragover',
-  'dragend',
-] as const;
-
-function useGridEvents() {
-  const frame = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const element = frame.current;
-    if (!element) {
-      return;
-    }
-    const stop = (event: Event) => stopLexicalPropagation(event);
-    for (const type of GRID_EVENTS) {
-      element.addEventListener(type, stop);
-    }
-    return () => {
-      for (const type of GRID_EVENTS) {
-        element.removeEventListener(type, stop);
-      }
-    };
-  }, []);
-  return frame;
-}
-
 export default function SpreadsheetComponent({
   className,
   format,
@@ -106,7 +62,7 @@ export default function SpreadsheetComponent({
 }: SpreadsheetComponentProps): JSX.Element {
   const [editor] = useLexicalComposerContext();
   const readOnly = !useLexicalEditable();
-  const frame = useGridEvents();
+  const frame = useKeptEvents();
 
   /*
    * The model is made from the workbook once, then edited in place. The

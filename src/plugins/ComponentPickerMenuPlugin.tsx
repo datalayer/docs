@@ -6,6 +6,9 @@
 
 /**
  * ComponentPickerMenuPlugin - Slash command menu.
+ *
+ * The blocks `/` offers; `BlockPickerMenu` draws them and keeps the keys
+ * and the typed query while the menu is open.
  */
 
 import type { JSX } from 'react';
@@ -23,11 +26,7 @@ import {
 } from './JupyterInputOutputPlugin';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { INSERT_HORIZONTAL_RULE_COMMAND } from '@lexical/react/LexicalHorizontalRuleNode';
-import {
-  LexicalTypeaheadMenuPlugin,
-  MenuOption,
-  useBasicTypeaheadTriggerMatch,
-} from '@lexical/react/LexicalTypeaheadMenuPlugin';
+import { useBasicTypeaheadTriggerMatch } from '@lexical/react/LexicalTypeaheadMenuPlugin';
 import { $createHeadingNode, $createQuoteNode } from '@lexical/rich-text';
 import { $setBlocksType } from '@lexical/selection';
 import { INSERT_COLLAPSIBLE_COMMAND } from './CollapsiblePlugin';
@@ -44,11 +43,8 @@ import {
   FORMAT_ELEMENT_COMMAND,
   TextNode,
 } from 'lexical';
-import { useCallback, useMemo, useState, type MouseEvent } from 'react';
-import * as ReactDOM from 'react-dom';
+import { useCallback, useMemo, useState } from 'react';
 import { Kernel } from '@datalayer/jupyter-react';
-import { Text } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
 import {
   ChecklistIcon,
   ChevronDownIcon,
@@ -71,19 +67,17 @@ import {
 } from '@primer/octicons-react';
 
 import useModal from '../hooks/useModal';
+import { BlockPickerMenu, BlockPickerOption } from './BlockPickerMenu';
 import { docBlockMatches, useDocBlocks } from '../context/DocBlocksContext';
 import { EmbedConfigs } from './AutoEmbedPlugin';
 import { InsertEquationDialog } from './EquationsPlugin';
 import { INSERT_IMAGE_COMMAND, InsertImageDialog } from './ImagesPlugin';
 import { debugLog } from '../utils/debugLog';
 
-class ComponentPickerOption extends MenuOption {
-  title: string;
-  icon?: JSX.Element;
+class ComponentPickerOption extends BlockPickerOption {
   keywords: Array<string>;
   keyboardShortcut?: string;
   onSelect: (queryString: string) => void;
-  disabled?: boolean;
 
   constructor(
     title: string,
@@ -95,88 +89,11 @@ class ComponentPickerOption extends MenuOption {
       disabled?: boolean;
     },
   ) {
-    super(title);
-    this.title = title;
+    super(title, { icon: options.icon, disabled: options.disabled });
     this.keywords = options.keywords || [];
-    this.icon = options.icon;
     this.keyboardShortcut = options.keyboardShortcut;
     this.onSelect = options.onSelect.bind(this);
-    this.disabled = options.disabled || false;
   }
-}
-
-function ComponentPickerMenuItem({
-  index,
-  isSelected,
-  onClick,
-  onMouseEnter,
-  option,
-}: {
-  index: number;
-  isSelected: boolean;
-  onClick: () => void;
-  onMouseEnter: () => void;
-  option: ComponentPickerOption;
-}) {
-  /*
-   * Lexical's `MenuOption` tracks its own element through `setRefElement`.
-   * Handed straight to `ref`, the React Compiler's lint takes `option` for a
-   * ref object and refuses every read of it during render (`option.title`,
-   * `option.disabled`): a callback keeps the registration where a ref
-   * callback belongs, and the option an ordinary value.
-   */
-  const setElement = useCallback(
-    (element: HTMLElement | null) => option.setRefElement(element),
-    [option],
-  );
-  const handleClick = option.disabled ? undefined : onClick;
-  const handleMouseEnter = option.disabled ? undefined : onMouseEnter;
-
-  return (
-    <Box
-      as="li"
-      key={option.key}
-      tabIndex={-1}
-      ref={setElement}
-      role="option"
-      aria-selected={isSelected && !option.disabled}
-      aria-disabled={option.disabled}
-      id={'typeahead-item-' + index}
-      onMouseEnter={handleMouseEnter}
-      onClick={handleClick}
-      sx={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 2,
-        px: 2,
-        py: '6px',
-        borderRadius: 2,
-        cursor: option.disabled ? 'not-allowed' : 'pointer',
-        opacity: option.disabled ? 0.5 : 1,
-        bg:
-          isSelected && !option.disabled
-            ? 'actionListItem.default.selectedBg'
-            : 'transparent',
-        color: 'var(--fgColor-default)',
-        '&:hover': !option.disabled
-          ? { bg: 'actionListItem.default.hoverBg' }
-          : {},
-        listStyle: 'none',
-      }}
-    >
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          color: 'var(--fgColor-muted)',
-          flexShrink: 0,
-        }}
-      >
-        {option.icon}
-      </Box>
-      <Text sx={{ fontSize: 1 }}>{option.title}</Text>
-    </Box>
-  );
 }
 
 export interface ComponentPickerMenuPluginProps {
@@ -545,77 +462,14 @@ export const ComponentPickerMenuPlugin = ({
   );
 
   return (
-    <>
+    <BlockPickerMenu<ComponentPickerOption>
+      onQueryChange={setQueryString}
+      onSelectOption={onSelectOption}
+      triggerFn={checkForTriggerMatch}
+      options={options}
+    >
       {modal}
-      <LexicalTypeaheadMenuPlugin<ComponentPickerOption>
-        onQueryChange={setQueryString}
-        onSelectOption={onSelectOption}
-        triggerFn={checkForTriggerMatch}
-        options={options}
-        menuRenderFn={(
-          anchorElementRef,
-          { selectedIndex, selectOptionAndCleanUp, setHighlightedIndex },
-        ) =>
-          anchorElementRef.current && options.length
-            ? ReactDOM.createPortal(
-                <Box
-                  onMouseDown={(e: MouseEvent<HTMLDivElement>) => {
-                    // Prevent the editor from losing focus/selection when
-                    // the user clicks the scrollbar or any padding of the
-                    // menu, which would otherwise cause the typeahead
-                    // plugin to dismiss the menu.
-                    e.preventDefault();
-                  }}
-                  sx={{
-                    // Above whatever the host stacks around the editor. The
-                    // menu is portaled into Lexical's anchor — absolutely
-                    // positioned, `z-index: auto` — so a page that keeps its
-                    // editor on a sheet with a z-index of its own painted the
-                    // sheet over the menu, and typing `/` showed nothing.
-                    // The anchor is not a stacking context, so this joins the
-                    // root one and wins.
-                    position: 'relative',
-                    zIndex: 1000,
-                    bg: 'var(--overlay-bgColor)',
-                    border: '1px solid',
-                    borderColor: 'var(--borderColor-default)',
-                    borderRadius: 2,
-                    boxShadow:
-                      'var(--shadow-floating-large, 0 0 0 1px #d1d9e0, 0 40px 80px 0 #25292e3d)',
-                    p: 1,
-                    maxHeight: 300,
-                    overflow: 'auto',
-                    minWidth: 200,
-                  }}
-                >
-                  <Box as="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-                    {options.map((option, i: number) => (
-                      <ComponentPickerMenuItem
-                        index={i}
-                        isSelected={selectedIndex === i}
-                        onClick={() => {
-                          if (!option.disabled) {
-                            setHighlightedIndex(i);
-                            selectOptionAndCleanUp(option);
-                          }
-                        }}
-                        onMouseEnter={() => {
-                          if (!option.disabled) {
-                            setHighlightedIndex(i);
-                          }
-                        }}
-                        key={option.key}
-                        option={option}
-                      />
-                    ))}
-                  </Box>
-                </Box>,
-                anchorElementRef.current,
-              )
-            : null
-        }
-      />
-    </>
+    </BlockPickerMenu>
   );
 };
 

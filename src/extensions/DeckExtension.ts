@@ -9,7 +9,7 @@
  *
  * Registers `DeckNode` and answers `INSERT_DECK_COMMAND` (payload: a
  * `DeckSpec`, or nothing for a deck of one title slide) by inserting one at
- * the nearest root. Double-clicking the block edits its specification.
+ * the nearest root. The toggle above the block shows the deck's controls.
  *
  * @module extensions/DeckExtension
  */

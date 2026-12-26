@@ -107,6 +107,20 @@ export class LexicalAdapter {
   }
 
   /**
+   * Why a write is refused, when the editor is read-only (an example opened
+   * as itself): a tool may read its blocks, never change them.
+   */
+  private refusedWhenReadOnly(): OperationResult | undefined {
+    return this._editor.isEditable()
+      ? undefined
+      : {
+          success: false,
+          error:
+            'This document is read-only (an example): make a copy of it to change it.',
+        };
+  }
+
+  /**
    * Get all blocks from the document.
    * Uses editorStateToBlocks which handles jupyter-input/output node merging.
    *
@@ -171,6 +185,10 @@ export class LexicalAdapter {
     block: LexicalBlock,
     afterBlockId: string,
   ): Promise<OperationResult> {
+    const refused = this.refusedWhenReadOnly();
+    if (refused) {
+      return refused;
+    }
     // STEP 0: Check if source contains block-level markdown
     // IMPORTANT: Skip markdown parsing for block types that are NOT prose
     // (jupyter-cell, code, etc. contain # characters that aren't markdown headings)
@@ -354,6 +372,10 @@ export class LexicalAdapter {
   async deleteBlock(
     blockIds: string[],
   ): Promise<OperationResult & { deletedBlocks?: Array<{ id: string }> }> {
+    const refused = this.refusedWhenReadOnly();
+    if (refused) {
+      return refused;
+    }
     try {
       // Read all blocks to validate IDs exist and get positions
       const blocks = await this.getBlocks('detailed');
@@ -486,6 +508,10 @@ export class LexicalAdapter {
     blockId: string,
     block: LexicalBlock,
   ): Promise<OperationResult> {
+    const refused = this.refusedWhenReadOnly();
+    if (refused) {
+      return refused;
+    }
     // For now, implement as delete + insert
     const deleteResult = await this.deleteBlock([blockId]);
     if (!deleteResult.success) {

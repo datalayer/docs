@@ -9,9 +9,9 @@ distribution advertises a plugin under the ``datalayer.cli`` entry-point group
 and the ``datalayer`` command gains a ``docs`` group. On its own, ``docs``
 runs the same group.
 
-    datalayer docs serve               # the API and the interface, one origin
-    datalayer docs serve notes.lexical # load and open one document file
-    datalayer docs new notes.lexical   # the starter document, as a file
+    datalayer docs server               # the API and the interface, one origin
+    datalayer docs server notes.docs    # load and open one document file
+    datalayer docs new notes.docs      # the starter document, as a file
     datalayer docs new research/notes  # ... or in the store
     datalayer docs ls                  # what the store holds
     datalayer docs show <id>           # one document, as JSON
@@ -25,15 +25,29 @@ import json
 import re
 import tempfile
 import webbrowser
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Iterator, Optional
 
 import typer
 from reactor import PluginManifest
 
 from .__version__ import __version__
 from .commands import starter_content
-from .storage import DocNotFound, DocStore, InvalidDocId, plain_text, read_document, split_id
+from .storage import (
+    LEGACY_SUFFIXES,
+    SUFFIX,
+    DocNotFound,
+    DocStore,
+    InvalidDocId,
+    migrate_store,
+    plain_text,
+    read_document,
+    split_id,
+)
+
+if TYPE_CHECKING:
+    from rich.console import Console
 
 app = typer.Typer(
     name="docs",
@@ -43,8 +57,6 @@ app = typer.Typer(
 
 DEFAULT_PORT = 8798
 _SLUG_CHARACTER = re.compile(r"[^a-z0-9._-]+")
-#: The suffixes of a document file: a bare Lexical editor state, or a stored document.
-FILE_SUFFIXES = (".lexical", ".json")
 
 
 def _store(docs_dir: Optional[Path]) -> DocStore:
@@ -64,7 +76,20 @@ def _title_of(name: str) -> str:
     return (said[:1].upper() + said[1:]) or "Untitled document"
 
 
+def _refuse_old_name(path: Path) -> None:
+    """A document file is named .docs: any earlier name is refused, never read."""
+    if path.name.endswith(SUFFIX):
+        return
+    hint = (
+        f" Rename it, or run `datalayer docs migrate --docs-dir {path.parent}`."
+        if path.suffix in LEGACY_SUFFIXES
+        else ""
+    )
+    raise ValueError(f"{path} is not a document file: a document is a {SUFFIX} file.{hint}")
+
+
 def _load_file(path: Path) -> tuple[str, dict[str, Any]]:
+    _refuse_old_name(path)
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
@@ -72,8 +97,68 @@ def _load_file(path: Path) -> tuple[str, dict[str, Any]]:
     return read_document(value, _title_of(path.stem))
 
 
+#: The animated character that runs beside the line while Jupyter starts.
+WAITING_SPINNER = "runner"
+
+
+def starting_jupyter_message(folder: Path) -> str:
+    """The line shown while Jupyter starts, naming the folder its kernel runs in."""
+    return f"Starting Jupyter in {folder}…"
+
+
+@contextmanager
+def waiting_for_jupyter(folder: Path, console: Optional["Console"] = None) -> Iterator[None]:
+    """Show that Jupyter is starting until the block ends.
+
+    On a terminal, an animated character runs beside the line, which is
+    cleared once Jupyter answers (or fails); elsewhere (a pipe, a log, CI)
+    the line is printed once, plain.
+    """
+    from rich.console import Console
+
+    console = console or Console(stderr=True)
+    message = starting_jupyter_message(folder)
+    if not console.is_terminal:
+        console.print(message, highlight=False, markup=False, soft_wrap=True)
+        yield
+        return
+    with console.status(message, spinner=WAITING_SPINNER):
+        yield
+
+
+@contextmanager
+def _serving_sandbox(host: str) -> Iterator[Any]:
+    """The agent's code sandbox for as long as the command serves, its start waited for.
+
+    ``reactor.sandbox.serving_sandbox`` with :func:`waiting_for_jupyter`
+    around the start only: the sandbox's ready line is printed once the
+    waiting line is cleared, since a line printed while the animation runs
+    is erased with it. Jupyter that does not answer within reactor's
+    ``STARTUP_TIMEOUT`` ends the command with the reason (exit code 1), as
+    does an interface refused a sandbox (then without the waiting line).
+    """
+    from reactor.sandbox import SANDBOX_TOOLS, SandboxUnavailable, is_loopback, start_local_sandbox
+
+    folder = Path.cwd().resolve()
+    try:
+        with waiting_for_jupyter(folder) if is_loopback(host) else nullcontext():
+            sandbox = start_local_sandbox(folder, host=host)
+    except SandboxUnavailable as error:
+        typer.secho(str(error), fg=typer.colors.RED, err=True)
+        raise typer.Exit(1) from error
+    typer.secho(
+        f"The agent's code sandbox: a Jupyter kernel in {sandbox.root} (tools: {', '.join(SANDBOX_TOOLS)})",
+        fg=typer.colors.GREEN,
+        err=True,
+    )
+    try:
+        yield sandbox
+    finally:
+        sandbox.stop()
+
+
 @app.command()
-def serve(
+def server(
     document: Optional[Path] = typer.Argument(
         None, exists=True, dir_okay=False, readable=True, resolve_path=True, help="A document file to open."
     ),
@@ -86,8 +171,14 @@ def serve(
     open_browser: bool = typer.Option(True, "--open/--no-open", help="Open the interface in a browser."),
     reload: bool = typer.Option(False, "--reload", help="Reload on code changes (development)."),
 ) -> None:
-    """Serve the documents API and interface, optionally opening one document file."""
+    """Serve the documents API and interface, optionally opening one document file.
+
+    The agent beside the documents gets a code sandbox: a Jupyter kernel on
+    this machine, working in the folder the command runs in; and an MCP
+    server at /mcp whose tools list, read and write the files of that folder.
+    """
     from reactor.host import run_reactor_host
+    from reactor_mcp_server import local_mcp_line
 
     from .host import create_app, ui_directory
 
@@ -108,7 +199,7 @@ def serve(
             raise typer.BadParameter(str(error), param_hint="DOCUMENT") from error
 
     # A file is copied to an ephemeral store unless a persistent one was
-    # chosen: `serve notes.lexical` does not quietly write ~/.datalayer/docs.
+    # chosen: `server notes.docs` does not quietly write ~/.datalayer/docs.
     temporary: tempfile.TemporaryDirectory[str] | None = None
     selected_dir = docs_dir
     if loaded is not None and selected_dir is None:
@@ -121,15 +212,19 @@ def serve(
             slug = _file_slug(document)
             DocStore(selected_dir).put("local", slug, *loaded)
             path = f"documents/local/{slug}"
-        application = create_app(with_ui=ui, docs_dir=selected_dir)
         url = f"http://{host}:{port}/{path}"
-        typer.secho(f"Datalayer Docs on {url}", fg=typer.colors.GREEN, err=True)
-        if open_browser and ui:
-            try:
-                webbrowser.open(url)
-            except Exception:  # noqa: BLE001 — a headless machine has no browser to open
-                pass
-        run_reactor_host(application, host=host, port=port, reload=reload)
+        # Before the host listens: a sandbox that cannot start ends the command.
+        with _serving_sandbox(host) as sandbox:
+            # The agent's MCP server works in the sandbox's folder: loopback only, as it.
+            application = create_app(with_ui=ui, docs_dir=selected_dir, sandbox=sandbox, files_root=sandbox.root)
+            typer.secho(local_mcp_line(application.state.mcp_host, f"http://{host}:{port}"), fg=typer.colors.GREEN, err=True)
+            typer.secho(f"Datalayer Docs on {url}", fg=typer.colors.GREEN, err=True)
+            if open_browser and ui:
+                try:
+                    webbrowser.open(url)
+                except Exception:  # noqa: BLE001 — a headless machine has no browser to open
+                    pass
+            run_reactor_host(application, host=host, port=port, reload=reload)
     finally:
         if temporary is not None:
             temporary.cleanup()
@@ -138,7 +233,7 @@ def serve(
 @app.command()
 def new(
     document: str = typer.Argument(
-        ..., help="A file (a name ending in .lexical or .json), or a document id in the store (`collection/slug` or `slug`)."
+        ..., help="A file (a name ending in .docs), or a document id in the store (`collection/slug` or `slug`)."
     ),
     title: Optional[str] = typer.Option(None, "--title", help="Its title (else made from its name)."),
     docs_dir: Optional[Path] = typer.Option(None, "--docs-dir"),
@@ -147,17 +242,22 @@ def new(
 
     An existing one is refused.
     """
-    if document.endswith(FILE_SUFFIXES):
+    if document.endswith(LEGACY_SUFFIXES):
+        typer.secho(
+            f"{document} is not a document file: a document is a {SUFFIX} file.", fg=typer.colors.RED, err=True
+        )
+        raise typer.Exit(code=1)
+    if document.endswith(SUFFIX):
         path = Path(document)
         if path.exists():
             typer.secho(f"{path} exists already.", fg=typer.colors.RED, err=True)
             raise typer.Exit(code=1)
         said = title or _title_of(path.stem)
         content = starter_content(said)
-        # A .lexical file is the bare editor state, as the VS Code and desktop editors read it.
-        value: Any = content if path.suffix == ".lexical" else {"title": said, "content": content}
+        # What the store keeps: the title beside the editor state.
+        value: Any = {"title": said, "content": content}
         path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        typer.echo(f"Created {path}. Open it with `datalayer docs serve {path}`.")
+        typer.echo(f"Created {path}. Open it with `datalayer docs server {path}`.")
         return
     store = _store(docs_dir)
     try:
@@ -174,7 +274,29 @@ def new(
         raise typer.Exit(code=1)
     said = title or _title_of(slug)
     record = store.put(collection, slug, said, starter_content(said))
-    typer.echo(f"Created {record.id} in {store.path(record.id)}. Open it with `datalayer docs serve`.")
+    typer.echo(f"Created {record.id} in {store.path(record.id)}. Open it with `datalayer docs server`.")
+
+
+@app.command()
+def migrate(
+    docs_dir: Optional[Path] = typer.Option(None, "--docs-dir"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Say what would be renamed, and rename nothing."),
+) -> None:
+    """Rename the store's .json, .lexical and .dlex documents to .docs: the content is not touched.
+
+    Every document of the store and of its collections; a file that holds
+    something else is left alone. Run again, it finds nothing to rename. A
+    .docs name taken already stops the command before anything is renamed.
+    """
+    try:
+        renames = migrate_store(docs_dir, dry_run=dry_run)
+    except FileExistsError as error:
+        typer.secho(f"Nothing was renamed. {error}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from error
+    for path, target in renames:
+        typer.echo(f"{path} -> {target.name}")
+    done = "would be renamed" if dry_run else "renamed"
+    typer.echo(f"{len(renames)} document{'' if len(renames) == 1 else 's'} {done}.")
 
 
 @app.command("ls")
@@ -223,7 +345,7 @@ def text(
     docs_dir: Optional[Path] = typer.Option(None, "--docs-dir"),
 ) -> None:
     """A document's plain text, one block a line."""
-    if document.endswith(FILE_SUFFIXES) and Path(document).is_file():
+    if document.endswith((SUFFIX, *LEGACY_SUFFIXES)) and Path(document).is_file():
         try:
             _, content = _load_file(Path(document))
         except ValueError as error:
@@ -269,7 +391,7 @@ ABOUT_LINES: tuple[tuple[str, str], ...] = (
 )
 #: The commands `docs about` points at first.
 ABOUT_COMMANDS: tuple[tuple[str, str], ...] = (
-    ("datalayer docs serve [DOCUMENT]", "the documents in your browser"),
+    ("datalayer docs server [DOCUMENT]", "the documents in your browser"),
     ("datalayer docs new DOCUMENT", "the starter document, as New document makes it"),
     ("datalayer docs ls", "the documents of the store"),
     ("datalayer docs text DOCUMENT", "a document's plain text"),
@@ -313,7 +435,7 @@ def about() -> None:
 manifest = PluginManifest(
     name="docs",
     version=__version__,
-    description="The `docs` command group: about, new, serve, ls, show, text, delete.",
+    description="The `docs` command group: about, new, server, ls, show, text, delete.",
     author="Datalayer",
     tags=["cli", "docs"],
 )

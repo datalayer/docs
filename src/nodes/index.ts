@@ -22,3 +22,4 @@ export * from './YouTubeNode';
 export * from './InlineCompletionNode';
 export * from './LayoutContainerNode';
 export * from './LayoutItemNode';
+export * from './SpreadsheetNode';

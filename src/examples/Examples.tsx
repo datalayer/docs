@@ -51,10 +51,10 @@ const EXAMPLES: Array<{ name: string; path: string; description: string }> = [
       'One template per Overleaf category, rendered and edited in Lexical.',
   },
   {
-    name: 'Video, Loom and Deck Blocks',
+    name: 'Video, Loom, Deck and Spreadsheet Blocks',
     path: 'LexicalBlocks',
     description:
-      'Record a video in the page or with Loom; draw a deck and edit its specification.',
+      'Record a video in the page or with Loom; draw a deck and edit its specification; edit a spreadsheet in place.',
   },
   {
     name: 'Marimo Cells',

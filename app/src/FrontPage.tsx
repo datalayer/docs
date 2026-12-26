@@ -5,8 +5,8 @@
  */
 
 /**
- * The front page of `docs serve`: what the application is, then the
- * documents.
+ * The front page of `docs server`: what the application is, then the
+ * documents, then the examples a new document can start from.
  *
  * Laid out as the Decks front page is (and the datalayer.design home page):
  * a hero card with the document artwork as its backdrop, washed out under
@@ -16,10 +16,17 @@
 
 import { useState, type ReactNode } from 'react';
 import { Flash, IconButton, Text, useConfirm } from '@primer/react';
-import { FileIcon, TrashIcon } from '@primer/octicons-react';
+import { FileIcon, LightBulbIcon, TrashIcon } from '@primer/octicons-react';
 import { Box, Card, useColorPalette } from '@datalayer/primer-addons';
 import { SvgDocumentArtifact } from '@datalayer/design';
-import { docId, openDoc, removeDoc, useDocEntries } from '../../src/plugin';
+import {
+  DOC_EXAMPLES,
+  beginNewDoc,
+  docId,
+  openDoc,
+  removeDoc,
+  useDocEntries,
+} from '../../src/plugin';
 
 /** The measure the page is set against. */
 const FRONT_PAGE_WIDTH = 1200;
@@ -133,7 +140,8 @@ function DocumentCards() {
   if (entries.length === 0) {
     return (
       <Text as="p" sx={{ color: 'fg.muted', m: 0 }}>
-        No document yet: New document, in the sidebar, starts one.
+        No document yet: New document, in the sidebar, starts one, or start from an example
+        below.
       </Text>
     );
   }
@@ -207,6 +215,57 @@ function DocumentCards() {
   );
 }
 
+/** The examples, each a card that opens New document to start a copy of it. */
+function ExampleCards() {
+  return (
+    <Box display="grid" gridTemplateColumns={['1fr', 'repeat(2, 1fr)', 'repeat(3, 1fr)']} gap={3}>
+      {DOC_EXAMPLES.map(example => (
+        <Card
+          key={example.id}
+          border
+          shadow="none"
+          variant="subtle"
+          interactive
+          flexDirection="row"
+          alignItems="flex-start"
+          gap={2}
+          p={3}
+          position="relative"
+        >
+          <Box sx={{ color: 'accent.fg', pt: '2px' }}>
+            <LightBulbIcon size={16} />
+          </Box>
+          <Box sx={{ minWidth: 0, flex: 1 }}>
+            {/* The whole card starts a copy: the button's ::after covers it. */}
+            <Box
+              as="button"
+              type="button"
+              aria-label={`New document from the example ${example.name}`}
+              onClick={() => beginNewDoc(example.id)}
+              sx={{
+                all: 'unset',
+                cursor: 'pointer',
+                fontWeight: 'bold',
+                '&::after': { content: '""', position: 'absolute', inset: 0 },
+                '&:focus-visible::after': {
+                  outline: '2px solid',
+                  outlineColor: 'accent.fg',
+                  borderRadius: 'inherit',
+                },
+              }}
+            >
+              {example.name}
+            </Box>
+            <Text as="div" sx={{ fontSize: 1, color: 'fg.muted' }}>
+              {example.description}
+            </Text>
+          </Box>
+        </Card>
+      ))}
+    </Box>
+  );
+}
+
 /** The page shown while no document is open. */
 export function FrontPage() {
   return (
@@ -215,6 +274,10 @@ export function FrontPage() {
       <Box maxWidth={FRONT_PAGE_WIDTH} mx="auto" py={[4, 5]}>
         <Eyebrow>Your documents</Eyebrow>
         <DocumentCards />
+      </Box>
+      <Box maxWidth={FRONT_PAGE_WIDTH} mx="auto" pb={[4, 5]}>
+        <Eyebrow>Examples</Eyebrow>
+        <ExampleCards />
       </Box>
     </>
   );

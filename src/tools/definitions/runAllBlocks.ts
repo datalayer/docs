@@ -24,7 +24,7 @@ export const runAllBlocksTool: ToolDefinition = {
   displayName: 'Run All Lexical Blocks',
   toolReferenceName: 'runAllBlocks',
   description:
-    'Execute all executable blocks in the currently open Lexical document in sequence. Only runs executable blocks (jupyter-cell or code blocks with executable: true). Non-executable blocks are skipped. Triggers execution and returns immediately with count of blocks executed. Use readAllBlocks after execution to check results. Works on active .lexical file.',
+    'Execute all executable blocks in the currently open Lexical document in sequence. Only runs executable blocks (jupyter-cell or code blocks with executable: true). Non-executable blocks are skipped. Triggers execution and returns immediately with count of blocks executed. Use readAllBlocks after execution to check results. Works on active .docs file.',
 
   parameters: zodToToolParameters(runAllBlocksParamsSchema),
 

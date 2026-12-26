@@ -34,6 +34,7 @@ import { INSERT_COLLAPSIBLE_COMMAND } from './CollapsiblePlugin';
 import { INSERT_EXCALIDRAW_COMMAND } from './excalidraw';
 import { INSERT_DECK_COMMAND } from '../extensions/DeckExtension';
 import { INSERT_LOOM_COMMAND } from '../extensions/LoomExtension';
+import { INSERT_SPREADSHEET_COMMAND } from '../extensions/SpreadsheetExtension';
 import { INSERT_VIDEO_COMMAND } from '../extensions/VideoExtension';
 import { INSERT_TABLE_WITH_DIALOG_COMMAND } from './TablePlugin';
 import {
@@ -61,6 +62,7 @@ import {
   MoveToEndIcon,
   MoveToStartIcon,
   NoteIcon,
+  NumberIcon,
   PencilIcon,
   QuoteIcon,
   TableIcon,
@@ -69,6 +71,7 @@ import {
 } from '@primer/octicons-react';
 
 import useModal from '../hooks/useModal';
+import { docBlockMatches, useDocBlocks } from '../context/DocBlocksContext';
 import { EmbedConfigs } from './AutoEmbedPlugin';
 import { InsertEquationDialog } from './EquationsPlugin';
 import { INSERT_IMAGE_COMMAND, InsertImageDialog } from './ImagesPlugin';
@@ -188,6 +191,8 @@ export const ComponentPickerMenuPlugin = ({
   const [editor] = useLexicalComposerContext();
   const [modal, showModal] = useModal();
   const [queryString, setQueryString] = useState<string | null>(null);
+  // What the host added: after the editor's own, found by title and keywords.
+  const blocks = useDocBlocks();
 
   const checkForTriggerMatch = useBasicTypeaheadTriggerMatch('/', {
     minLength: 0,
@@ -377,6 +382,20 @@ export const ComponentPickerMenuPlugin = ({
         keywords: ['deck', 'slide', 'slides', 'presentation', 'pitch'],
         onSelect: () => editor.dispatchCommand(INSERT_DECK_COMMAND, undefined),
       }),
+      // A workbook drawn and edited in place by @datalayer/cells.
+      new ComponentPickerOption('Spreadsheet', {
+        icon: <NumberIcon size={16} />,
+        keywords: [
+          'spreadsheet',
+          'sheet',
+          'workbook',
+          'cells',
+          'formula',
+          'excel',
+        ],
+        onSelect: () =>
+          editor.dispatchCommand(INSERT_SPREADSHEET_COMMAND, undefined),
+      }),
       new ComponentPickerOption('Quote', {
         icon: <QuoteIcon size={16} />,
         keywords: ['block quote'],
@@ -468,6 +487,16 @@ export const ComponentPickerMenuPlugin = ({
     ];
 
     const dynamicOptions = getDynamicOptions();
+    const blockOptions = blocks
+      .filter(block => !queryString || docBlockMatches(block, queryString))
+      .map(
+        block =>
+          new ComponentPickerOption(block.title, {
+            icon: block.icon ? <block.icon size={16} /> : undefined,
+            keywords: block.keywords,
+            onSelect: () => block.insert(editor),
+          }),
+      );
 
     return queryString
       ? [
@@ -480,9 +509,18 @@ export const ComponentPickerMenuPlugin = ({
                 )
               : false;
           }),
+          ...blockOptions,
         ]
-      : baseOptions;
-  }, [editor, getDynamicOptions, queryString, showModal, kernel, initCode]);
+      : [...baseOptions, ...blockOptions];
+  }, [
+    editor,
+    getDynamicOptions,
+    queryString,
+    showModal,
+    kernel,
+    initCode,
+    blocks,
+  ]);
 
   const onSelectOption = useCallback(
     (

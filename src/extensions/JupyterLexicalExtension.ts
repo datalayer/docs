@@ -71,6 +71,7 @@ import { ListMaxIndentLevelExtension } from './ListMaxIndentLevelExtension';
 import { LoomExtension } from './LoomExtension';
 import { MarkdownShortcutsExtension } from './MarkdownShortcutsExtension';
 import { PdfExportExtension } from './PdfExportExtension';
+import { SpreadsheetExtension } from './SpreadsheetExtension';
 import { TableExtension } from './TableExtension';
 import { VideoExtension } from './VideoExtension';
 import { YouTubeExtension } from './YouTubeExtension';
@@ -99,6 +100,7 @@ export const JupyterLexicalExtension = defineExtension({
     CollapsibleExtension,
     ExcalidrawExtension,
     DeckExtension,
+    SpreadsheetExtension,
     ExecutionTreeExtension,
     AutoEmbedExtension,
     CommentExtension,

@@ -13,20 +13,22 @@ description = "Datalayer Docs: rich documents with live Jupyter cells, served wi
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 classifiers = [
     "Framework :: Jupyter",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
 ]
 # The reactor's PluginManifest is what the `datalayer.cli` entry point hands
 # the Datalayer CLI, as datalayer_decks and datalayer_cells do; its host
-# (FastAPI, uvicorn) is `datalayer docs serve`'s.
+# (FastAPI, uvicorn) is `datalayer docs server`'s.
 dependencies = [
-  "datalayer_reactor>=1.5.1",
+  # `server` gives its agent a code sandbox: a Jupyter kernel (reactor.sandbox).
+  "datalayer_reactor[sandbox]>=1.5.5",
+  # `server` gives its agent an MCP server: the file tools of its folder (reactor_mcp_server).
+  "reactor_mcp_server>=1.5.10",
   "fastapi>=0.115.0",
   "pydantic>=2.8.0",
   "typer>=0.12",
@@ -52,7 +54,7 @@ Homepage = "https://github.com/datalayer/docs"
 [project.scripts]
 docs = "datalayer_docs.cli:main"
 
-# The same group inside the Datalayer CLI: `datalayer docs serve`.
+# The same group inside the Datalayer CLI: `datalayer docs server`.
 [project.entry-points."datalayer.cli"]
 docs = "datalayer_docs.cli:plugin"
 

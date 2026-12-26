@@ -2,7 +2,7 @@
 #
 # MIT License
 
-"""``docs serve``: the documents API and its interface, one origin.
+"""``docs server``: the documents API and its interface, one origin.
 
 The interface is the Rsbuild app in ``app/``, built into the wheel's
 ``share/`` — or, in a checkout, whatever ``npm run app:build`` last wrote
@@ -18,9 +18,11 @@ from typing import Any
 
 from fastapi import FastAPI
 from reactor import PluginPlatform, create_reactor_host, find_ui, mount_reactor_ui
+from reactor.sandbox import LocalCodeSandbox, include_code_sandbox_routes
 
 from .api import build_docs_router
 from .extension import DOCS_PLUGIN_MANIFEST, DocsPlugin
+from .mcp import include_mcp_server
 from .storage import DocStore
 
 #: This application's UI directory, under ``share/datalayer/reactor/apps``.
@@ -40,23 +42,44 @@ def create_app(
     *,
     with_ui: bool = True,
     docs_dir: str | os.PathLike[str] | None = None,
+    ai_inference_url: str | None = None,
+    sandbox: LocalCodeSandbox | None = None,
+    files_root: str | os.PathLike[str] | None = None,
 ) -> FastAPI:
     """One platform with the docs plugin, the API under ``/documents``, the UI at ``/``.
 
     A product host, not the generic ``reactor`` host: it registers only Docs,
     and scans an application-private extension group, so unrelated extensions
     installed in the same Python environment do not start with it.
+
+    ``ai_inference_url`` is where the interface's agent reaches its model
+    (``$DATALAYER_AI_INFERENCE_URL`` when unset; Datalayer's own beyond that),
+    answered at ``GET /config``.
+
+    ``files_root`` is the folder the agent's MCP server works in
+    (:mod:`datalayer_docs.mcp`, at ``/mcp``): ``server`` gives the folder it
+    runs in, as it gives the code sandbox. Without it, no MCP server.
     """
     platform = PluginPlatform(extension_group="datalayer.docs.extensions")
     plugin = DocsPlugin(DocStore(docs_dir))
     platform.register_plugin(DOCS_PLUGIN_MANIFEST, plugin)
     app = create_reactor_host(platform, title="Datalayer Docs", discover=False)
-    config: dict[str, Any] = {"documents_url": "/documents"}
+    config: dict[str, Any] = {
+        "documents_url": "/documents",
+        "ai_inference_url": ai_inference_url or os.environ.get("DATALAYER_AI_INFERENCE_URL") or None,
+        # The agent's code sandbox, started by `server` before it listens.
+        "sandbox": sandbox.describe() if sandbox is not None else None,
+        # The agent's MCP server, at `/mcp`: the file tools of `files_root`.
+        "mcp_server": include_mcp_server(app, Path(files_root)) if files_root is not None else None,
+    }
 
     @app.get("/config", tags=["documents"])
     def host_config() -> dict[str, Any]:
         """What this host was started with, for the interface."""
         return config
+
+    if sandbox is not None:
+        include_code_sandbox_routes(app, sandbox)
 
     ui = ui_directory() if with_ui else None
     app.include_router(build_docs_router(plugin.store, ui / "index.html" if ui else None))

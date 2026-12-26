@@ -26,6 +26,7 @@ import { INSERT_COLLAPSIBLE_COMMAND } from '../CollapsiblePlugin';
 import { INSERT_EXCALIDRAW_COMMAND } from '../excalidraw/ExcalidrawPlugin';
 import { INSERT_DECK_COMMAND } from '../../extensions/DeckExtension';
 import { INSERT_LOOM_COMMAND } from '../../extensions/LoomExtension';
+import { INSERT_SPREADSHEET_COMMAND } from '../../extensions/SpreadsheetExtension';
 import { INSERT_VIDEO_COMMAND } from '../../extensions/VideoExtension';
 import { INSERT_TABLE_WITH_DIALOG_COMMAND } from '../TablePlugin';
 import {
@@ -78,6 +79,7 @@ import {
   LinkIcon,
   ListOrderedIcon,
   ListUnorderedIcon,
+  NumberIcon,
   PaintbrushIcon,
   PlusIcon,
   QuoteIcon,
@@ -110,6 +112,7 @@ import {
   useToolbarState,
 } from '../../context/ToolbarContext';
 import { useComments } from '../../context/CommentsContext';
+import { useDocBlocks } from '../../context/DocBlocksContext';
 import useModal from '../../hooks/useModal';
 import { getSelectedNode } from '../../utils/getSelectedNode';
 import { sanitizeUrl } from '../../utils/url';
@@ -647,6 +650,7 @@ export function ToolbarPlugin({
   const { showComments, toggleComments } = useComments();
 
   const canViewerSeeInsertDropdown = !toolbarState.isImageCaption;
+  const blocks = useDocBlocks();
   const canViewerSeeInsertCodeButton = !toolbarState.isImageCaption;
 
   // --- Build ToolbarItem[] from toolbar state ---
@@ -1098,6 +1102,16 @@ export function ToolbarPlugin({
               activeEditor.dispatchCommand(INSERT_DECK_COMMAND, undefined),
           },
           {
+            key: 'spreadsheet',
+            label: 'Spreadsheet',
+            icon: NumberIcon,
+            onClick: () =>
+              activeEditor.dispatchCommand(
+                INSERT_SPREADSHEET_COMMAND,
+                undefined,
+              ),
+          },
+          {
             key: 'image',
             label: 'Image',
             icon: FileMediaIcon,
@@ -1141,6 +1155,13 @@ export function ToolbarPlugin({
                 INSERT_EMBED_COMMAND,
                 embedConfig.type,
               ),
+          })),
+          // What the host added (the editor's `blocks`), after the editor's own.
+          ...blocks.map(block => ({
+            key: `block-${block.id}`,
+            label: block.title,
+            icon: block.icon,
+            onClick: () => block.insert(activeEditor),
           })),
         ];
 
@@ -1248,6 +1269,7 @@ export function ToolbarPlugin({
     editor,
     canViewerSeeInsertCodeButton,
     canViewerSeeInsertDropdown,
+    blocks,
     showComments,
     toggleComments,
     insertLink,

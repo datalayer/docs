@@ -2,6 +2,120 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 1.0.9
+
+### Added
+
+- **A spreadsheet block**: _Spreadsheet_ in the `/` menu and the toolbar's
+  _Insert_ menu (or `INSERT_SPREADSHEET_COMMAND`, with a workbook and a
+  height, or nothing for one empty sheet) inserts a workbook drawn and
+  edited in place by `@datalayer/cells`: its toolbar, formula bar, grid and
+  sheet tabs, in the page's theme and colour mode. The block keeps the
+  workbook itself (a `CellsWorkbook`, what a `.cells` file holds), and each
+  change made in the grid is written back to it, so the document saves it;
+  read-only, the grid shows it and nothing changes. Copied or exported as
+  HTML it is a table of its first sheet's values, which pastes back as the
+  spreadsheet. `SpreadsheetNode`, `SpreadsheetExtension` (part of
+  `JupyterLexicalExtension`) and `SpreadsheetPlugin` are exported.
+- The deck block, which inserts a deck from the same menus (_Deck Slide_),
+  now takes `@datalayer/decks` ^1.0.46.
+
+## 1.0.8
+
+- The release of 1.0.7 did not publish (a CLI test read a boxed usage error word for word); 1.0.8 is its content.
+
+## 1.0.7
+
+### Changed
+
+- **A document file is `<name>.docs`**: the store of `datalayer docs`
+  (`~/.datalayer/docs`) keeps `collection/slug.docs`, `docs new notes.docs`
+  and `docs server notes.docs` take a `.docs` file, and the header's
+  _Export_ downloads `<id>.docs`. The content is the JSON it was (`title`
+  and `content`; an editor state alone reads too). `.json`, `.lexical` and
+  `.dlex` are not read any more: the store lists only `.docs` files and a
+  command given another name refuses it. `datalayer docs migrate` renames the
+  store's earlier files that hold a document (`--dry-run` to see them first;
+  it overwrites nothing and can be run again).
+- **_Export_ downloads the document's `.docs` file** (JSON, what the store
+  keeps) where it downloaded a YAML spec named `.doc.yaml`. _Export this
+  section_ is the YAML it was, and _Import_ reads `.docs` files and YAML or
+  JSON specs.
+- **The header's buttons come from a plugin**: a host installs
+  `docsShellPlugins()` (the docs plugin and `DocsToolbarPlugin`) where it
+  installed `DocsPlugin`; `DocsPlugin` alone shows a header with no button.
+
+### Added
+
+- **`datalayer.docs.block` (`DocBlocks`)**: a plugin registers its own block
+  for the editor's `/` menu and its toolbar's _Insert_: a title, keywords, an
+  octicon, the Lexical extensions it needs and what inserting it does. The
+  editor takes the same records as its `blocks` prop.
+- **`datalayer.docs.action` (`DocActions`)** and `DocsToolbarPlugin`:
+  Export, Export this section, the three Import ways and Make a copy are
+  Reactor commands (`docs.export`, `docs.exportSection`, `docs.import`,
+  `docs.importContent`, `docs.importSection`, `docs.copyExample`: a palette
+  or an agent runs them) contributed to the header, which draws what is
+  contributed; another plugin adds a button or a menu entry the same way.
+- **`DocEditor`** (`@datalayer/docs/lib/embed`): the editor as one component
+  for a host that holds the document (an IDE's webview, a desktop app): a
+  document in, its changes out, with `parseDocsFile`, `serializeDocsFile`,
+  `isDocsFileName` and `DOCS_FILE_EXTENSION` for the file's text.
+
+## 1.0.4
+
+### Added
+
+- `docs server` says when it starts Jupyter for the agent's code sandbox:
+  `Starting Jupyter in <folder>…`, an animated character beside it on a
+  terminal until Jupyter answers (one plain line in a pipe or CI); Jupyter
+  that does not answer within 60 seconds stops the command with the reason.
+
+### Changed
+
+- `docs serve` is renamed `docs server` (`datalayer docs server [DOCUMENT]`,
+  same options); `serve` is no longer a command, with no alias. The Makefile
+  target is `make server`.
+
+## 1.0.3
+
+- Scrollbars are styled by the page's scrollbar plugin alone
+  (`ScrollbarPlugin`, in `docs serve`): the editor and its code blocks no
+  longer carry primer-addons' scrollbar styles themselves, so switching the
+  plugin off gives the browser's scrollbars back everywhere. A host that
+  embeds the editor styles scrollbars itself.
+- The agent's chat in `docs serve` chooses how it is shown from its header,
+  signed in or not: full-height, floating, draggable, assistant, or docked as
+  a sidebar panel beside the page, which makes room for it
+  (`@datalayer/agent-runtimes` 1.13.58).
+- New document starts from the starter or from an example: Meeting notes,
+  Project brief or Research report, copied under the title typed. The
+  sidebar and the `docs serve` front page list the examples; `docs.createDoc`
+  and its agent tool take an optional `example` id (an unknown one is
+  refused), and `docs.new` opens the dialog on one.
+
+## 1.0.2
+
+- `docs serve` gives its agent a code sandbox: a Jupyter kernel in the folder
+  it serves from, so the agent can read local files and compute
+  (`execute_code`). It needs `datalayer_reactor[sandbox]` 1.5.5.
+- Signed in to Datalayer, the page lists your spaces as a tree or a list, and
+  opens a document of a space in the editor, saved back to its space.
+- The page wears primer-addons' discreet scrollbar on everything that
+  scrolls; the plugins manager switches it off.
+- Needs `@datalayer/reactor` 1.5.5 and `@datalayer/primer-addons` 1.0.63.
+- Needs Python 3.11: the code sandbox does.
+
+## 1.0.1
+
+- A Docs agent in the interface: a chat that lists, reads and writes the
+  documents through the page's own commands. It asks for a Datalayer sign-in
+  (password or API key) and answers through Datalayer AI inference; the rest of
+  the interface needs no account. The plugins manager switches it off and on.
+  `DATALAYER_AI_INFERENCE_URL` points it at another inference service.
+- A document changed by a command while it is open is read again by its editor,
+  which used to save its older content over the change.
+
 ## 1.0.0
 
 - The interface (`docs serve`): a front page (the document artwork, then your

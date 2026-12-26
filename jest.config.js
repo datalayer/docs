@@ -39,6 +39,8 @@ const esModules = [
   'y\\-protocols',
   'y\\-websocket',
   'yjs',
+  // Its browser build, which jsdom resolves to, is ESM.
+  'yaml/',
 ].join('|');
 
 const fs = require('fs');
@@ -101,6 +103,7 @@ module.exports = {
   // Stylesheets and binary assets are not what any of these tests are about.
   moduleNameMapper: {
     '^@datalayer/reactor/tools$': path.join(reactorLib, 'tools', 'index.js'),
+    '^@datalayer/reactor/react$': path.join(reactorLib, 'react', 'index.js'),
     '^@datalayer/reactor$': path.join(reactorLib, 'index.js'),
     '^@datalayer/reactor-excalidraw$': path.join(
       reactorExcalidrawLib,

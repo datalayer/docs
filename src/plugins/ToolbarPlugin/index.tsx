@@ -26,6 +26,7 @@ import { INSERT_COLLAPSIBLE_COMMAND } from '../CollapsiblePlugin';
 import { INSERT_EXCALIDRAW_COMMAND } from '../excalidraw/ExcalidrawPlugin';
 import { INSERT_DECK_COMMAND } from '../../extensions/DeckExtension';
 import { INSERT_LOOM_COMMAND } from '../../extensions/LoomExtension';
+import { INSERT_SPREADSHEET_COMMAND } from '../../extensions/SpreadsheetExtension';
 import { INSERT_VIDEO_COMMAND } from '../../extensions/VideoExtension';
 import { INSERT_TABLE_WITH_DIALOG_COMMAND } from '../TablePlugin';
 import {
@@ -78,6 +79,7 @@ import {
   LinkIcon,
   ListOrderedIcon,
   ListUnorderedIcon,
+  NumberIcon,
   PaintbrushIcon,
   PlusIcon,
   QuoteIcon,
@@ -1098,6 +1100,16 @@ export function ToolbarPlugin({
             icon: FileMediaIcon,
             onClick: () =>
               activeEditor.dispatchCommand(INSERT_DECK_COMMAND, undefined),
+          },
+          {
+            key: 'spreadsheet',
+            label: 'Spreadsheet',
+            icon: NumberIcon,
+            onClick: () =>
+              activeEditor.dispatchCommand(
+                INSERT_SPREADSHEET_COMMAND,
+                undefined,
+              ),
           },
           {
             key: 'image',

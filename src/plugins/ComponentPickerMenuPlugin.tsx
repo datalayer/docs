@@ -34,6 +34,7 @@ import { INSERT_COLLAPSIBLE_COMMAND } from './CollapsiblePlugin';
 import { INSERT_EXCALIDRAW_COMMAND } from './excalidraw';
 import { INSERT_DECK_COMMAND } from '../extensions/DeckExtension';
 import { INSERT_LOOM_COMMAND } from '../extensions/LoomExtension';
+import { INSERT_SPREADSHEET_COMMAND } from '../extensions/SpreadsheetExtension';
 import { INSERT_VIDEO_COMMAND } from '../extensions/VideoExtension';
 import { INSERT_TABLE_WITH_DIALOG_COMMAND } from './TablePlugin';
 import {
@@ -61,6 +62,7 @@ import {
   MoveToEndIcon,
   MoveToStartIcon,
   NoteIcon,
+  NumberIcon,
   PencilIcon,
   QuoteIcon,
   TableIcon,
@@ -379,6 +381,20 @@ export const ComponentPickerMenuPlugin = ({
         icon: <FileMediaIcon size={16} />,
         keywords: ['deck', 'slide', 'slides', 'presentation', 'pitch'],
         onSelect: () => editor.dispatchCommand(INSERT_DECK_COMMAND, undefined),
+      }),
+      // A workbook drawn and edited in place by @datalayer/cells.
+      new ComponentPickerOption('Spreadsheet', {
+        icon: <NumberIcon size={16} />,
+        keywords: [
+          'spreadsheet',
+          'sheet',
+          'workbook',
+          'cells',
+          'formula',
+          'excel',
+        ],
+        onSelect: () =>
+          editor.dispatchCommand(INSERT_SPREADSHEET_COMMAND, undefined),
       }),
       new ComponentPickerOption('Quote', {
         icon: <QuoteIcon size={16} />,

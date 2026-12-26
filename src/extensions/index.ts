@@ -36,6 +36,7 @@ export * from './LexicalStateExtension';
 export * from './ListMaxIndentLevelExtension';
 export * from './LoomExtension';
 export * from './MarkdownShortcutsExtension';
+export * from './SpreadsheetExtension';
 export * from './TableExtension';
 export * from './VideoExtension';
 export * from './YouTubeExtension';

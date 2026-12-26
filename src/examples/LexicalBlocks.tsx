@@ -5,11 +5,12 @@
  */
 
 /**
- * The video, Loom and deck blocks, in a document.
+ * The video, Loom, deck and spreadsheet blocks, in a document.
  *
  * Opens on a video block recording in the page, a Loom video, an empty Loom
- * block to record into, and a deck of three slides. Type `/` for more:
- * "Video", "Loom Video" and "Deck Slide".
+ * block to record into, a deck of three slides and a small budget
+ * spreadsheet. Type `/` for more: "Video", "Loom Video", "Deck Slide" and
+ * "Spreadsheet".
  *
  * The video block needs nothing: the browser records, and the page keeps the
  * file in memory until it reloads. Recording with Loom needs a Loom public
@@ -73,7 +74,7 @@ const INITIAL_STATE = JSON.stringify({
   root: {
     children: [
       {
-        children: [text('Video, Loom and deck blocks')],
+        children: [text('Video, Loom, deck and spreadsheet blocks')],
         direction: 'ltr',
         format: '',
         indent: 0,
@@ -82,7 +83,7 @@ const INITIAL_STATE = JSON.stringify({
         tag: 'h1',
       },
       paragraph(
-        'Type / and pick "Video", "Loom Video" or "Deck Slide" to add more. Pasting a Loom address offers to embed it.',
+        'Type / and pick "Video", "Loom Video", "Deck Slide" or "Spreadsheet" to add more. Pasting a Loom address offers to embed it.',
       ),
       paragraph(
         "A Video block: the browser records the screen or the camera, with no account. The video stays in this page's memory and is lost on reload.",
@@ -139,6 +140,39 @@ const INITIAL_STATE = JSON.stringify({
           ],
         },
       },
+      paragraph(
+        'A spreadsheet: edit it in place — its formulas recalculate, and every change is kept in the document.',
+      ),
+      {
+        type: 'spreadsheet',
+        version: 1,
+        format: '',
+        height: 220,
+        workbook: {
+          version: 1,
+          sheets: [
+            {
+              id: 's1',
+              name: 'Budget',
+              rows: {
+                '0': {
+                  cells: { '0': { v: 'Item', s: 1 }, '1': { v: 'Cost', s: 1 } },
+                },
+                '1': { cells: { '0': { v: 'Rent' }, '1': { v: 1200 } } },
+                '2': { cells: { '0': { v: 'Cloud' }, '1': { v: 340 } } },
+                '3': { cells: { '0': { v: 'Licences' }, '1': { v: 95 } } },
+                '4': {
+                  cells: {
+                    '0': { v: 'Total', s: 1 },
+                    '1': { f: 'SUM(B2:B4)', s: 1 },
+                  },
+                },
+              },
+            },
+          ],
+          styles: [{}, { bold: true }],
+        },
+      },
       paragraph(''),
     ],
     direction: 'ltr',
@@ -154,18 +188,19 @@ export const LexicalBlocks = () => (
     <Box sx={{ p: 3, display: 'grid', gap: 2 }}>
       <Box>
         <Heading as="h2" sx={{ mb: 1 }}>
-          Video, Loom and Deck Blocks
+          Video, Loom, Deck and Spreadsheet Blocks
         </Heading>
         <Text as="p" sx={{ m: 0, color: 'var(--fgColor-muted)' }}>
           Record a video in the page, or with your Loom account; draw a deck and
-          edit its specification.
+          edit its specification; edit a spreadsheet in place.
           {LOOM_PUBLIC_APP_ID
             ? ''
             : ' Loom recording is off: put LOOM_PUBLIC_APP_ID=… in packages/lexical/.env.local, or in the shell, and restart the dev server.'}
         </Text>
       </Box>
       <LexicalProvider>
-        <Editor treeView
+        <Editor
+          treeView
           initialEditorState={INITIAL_STATE}
           extensions={EXTENSIONS}
           runtimeEnabled={false}

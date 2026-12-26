@@ -48,4 +48,5 @@ export * from './YouTubePlugin';
 export * from './LoomPlugin';
 export * from './VideoPlugin';
 export * from './DeckPlugin';
+export * from './SpreadsheetPlugin';
 export * from './PdfExportPlugin';

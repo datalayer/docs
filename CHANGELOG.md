@@ -2,6 +2,24 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 1.0.9
+
+### Added
+
+- **A spreadsheet block**: _Spreadsheet_ in the `/` menu and the toolbar's
+  _Insert_ menu (or `INSERT_SPREADSHEET_COMMAND`, with a workbook and a
+  height, or nothing for one empty sheet) inserts a workbook drawn and
+  edited in place by `@datalayer/cells`: its toolbar, formula bar, grid and
+  sheet tabs, in the page's theme and colour mode. The block keeps the
+  workbook itself (a `CellsWorkbook`, what a `.cells` file holds), and each
+  change made in the grid is written back to it, so the document saves it;
+  read-only, the grid shows it and nothing changes. Copied or exported as
+  HTML it is a table of its first sheet's values, which pastes back as the
+  spreadsheet. `SpreadsheetNode`, `SpreadsheetExtension` (part of
+  `JupyterLexicalExtension`) and `SpreadsheetPlugin` are exported.
+- The deck block, which inserts a deck from the same menus (_Deck Slide_),
+  now takes `@datalayer/decks` ^1.0.46.
+
 ## 1.0.8
 
 - The release of 1.0.7 did not publish (a CLI test read a boxed usage error word for word); 1.0.8 is its content.

@@ -32,6 +32,7 @@ import {
   createSaveExtension,
 } from '../editor/hostExtensions';
 import type { DocContent } from '../plugin/store';
+import type { DocCollaboration } from '../collaboration/room';
 import { parseDocsFile } from './docsFile';
 
 const Editor = lazy(() => import('../editor/Editor'));
@@ -50,6 +51,14 @@ export type DocEditorProps = {
    * from `content`.
    */
   documentKey?: string;
+  /**
+   * The document as a room, edited with others: a `document` room of
+   * `@datalayer/loro-sync` the host joined, or the options of one to join
+   * (`{url, id, token, user}`). The room says what the editor holds:
+   * `content` is not read. `onChange` still tells every change, the
+   * others' included.
+   */
+  collaboration?: DocCollaboration;
   /** Every change of the content, a moment after typing stops; never for a selection move. */
   onChange?: (content: DocContent) => void;
   /** How long typing must pause before `onChange`, in ms. */
@@ -78,6 +87,7 @@ export type DocEditorProps = {
 export const DocEditor = ({
   content,
   documentKey,
+  collaboration,
   onChange,
   changeDelay = SAVE_DELAY_MS,
   readOnly = false,
@@ -136,6 +146,7 @@ export const DocEditor = ({
             id={id}
             serviceManager={serviceManager}
             initialEditorState={state}
+            collaboration={collaboration}
             extensions={all}
             blocks={blocks}
             runtimeEnabled={runtimeEnabled}

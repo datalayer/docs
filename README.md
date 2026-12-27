@@ -51,6 +51,8 @@ datalayer docs show research/notes  # one document, as JSON
 datalayer docs text research/notes  # its plain text
 datalayer docs server [notes.docs]  # the API and the interface, one origin (:8798)
 datalayer docs delete research/notes
+datalayer docs share research/notes # a link to one document: --access view (default) or update
+datalayer docs unshare <link id>    # take a link away
 datalayer docs migrate [--dry-run]  # rename the store's earlier files to .docs
 ```
 
@@ -104,6 +106,55 @@ page reads it from `GET /config` (`mcp_server`). The tools write as you, so,
 as the sandbox, the MCP server answers this machine's own page only: a
 request from another site, or to a name that is not a loopback one, is
 refused.
+
+### Two tabs, one document
+
+A document open in two tabs of `docs server` is edited together: each tab
+sees the other's changes as they are typed, its caret and its selection in
+its color under its name, and the document's header lists who else is
+there. Nothing is to be switched on.
+
+Each document is a room of [`loro-sync`](https://github.com/datalayer/loro-sync),
+one websocket per open document. The routes have the shape of the Datalayer
+cloud's, so the interface opens a local document and a cloud one the same
+way:
+
+| Route | |
+| --- | --- |
+| `GET /sync/document/{id}` | The door: `{endpoint, kind, token, access}`. The room is at `<endpoint>/<kind>/<id>?token=<token>` |
+| `WS /sync/ws/document/{id}` | The room |
+| `GET /sync/user` | Who you are in a room: `{id, name, color, owner}` |
+| `GET`, `POST /sync/shares/document/{id}` | The links of a document; make one (`{"access": "view" \| "update"}`) |
+| `DELETE /sync/shares/{link id}` | Take a link away: whoever came through it is out at once |
+
+The room is written back to the document's `.docs` file a few seconds after
+a change and when the last tab leaves, so `docs text`, `docs show` and every
+other tool read what was typed. Its history (what lets a tab that lost the
+connection catch up) is kept in `<docs dir>/.sync`. A document replaced
+through the API, a command or an agent while it is open is replaced in the
+room, for every tab; a `.docs` file changed by another program while nobody
+has it open is read again at the next opening.
+
+**Who you are.** The server has no accounts. You are the OS user, or the
+name given with `--user-name` (or `$DATALAYER_DOCS_USER`), in a color that
+is always the same for a name. Two tabs under one name are one person: each
+draws the other's caret, and neither lists the other. Open a tab as
+somebody else with `?as=<name>` in its address to see both in the header.
+
+**Sharing.** *Share* in a document's header copies a link to **view** it or
+to **edit** it (`datalayer docs share <id>` prints one), and *Remove its
+links* takes them all away. A link carries a token that opens that
+document's room and no other: a view link's holder reads the document as it
+changes and is seen in it, and the room refuses what they type; the editor
+says *View only*. The token is shown once and only its hash is kept.
+
+What a link is not: the server listens on a loopback interface only and has
+no sign-in, so a link works in another browser of your machine, or for
+somebody you let in through a tunnel you run. Whoever reaches the server
+without a link is you, and may read and change every document through the
+API: a link limits what its holder is offered, it does not protect a
+document from somebody who can reach the server. Sharing with people, by
+name, with a sign-in, is what the Datalayer cloud does.
 
 The chat's footer has a **model menu**: the models Datalayer AI inference
 routes (Claude on Bedrock, Qwen on Alibaba), opening on the agent's own. The
@@ -272,6 +323,7 @@ const { title, content } = parseDocsFile(text);          // the .docs file's tex
 | `documentKey` | which document this is; change it to show another, or the same one read again |
 | `onChange(content)` | every change of the content, `changeDelay` ms (800) after typing stops |
 | `readOnly` | show it, change nothing |
+| `collaboration` | the document as a room, edited with others: see below |
 | `blocks` | `DocBlock`s for the insert menus (what `DocBlocks` takes) |
 | `extensions` | more Lexical extensions, or the bundled ones configured |
 | `id`, `serviceManager` | for the agent's block tools and a Jupyter server's kernels |
@@ -280,6 +332,67 @@ const { title, content } = parseDocsFile(text);          // the .docs file's tex
 
 `DocumentEmbed`, of the same entry, is the framed, save-nothing embed of a
 documentation page.
+
+### A collaborative document
+
+`Editor` and `DocEditor` take one prop, `collaboration`: a `document` room
+of [`@datalayer/loro-sync`](https://github.com/datalayer/loro-sync) the host
+joined, or the options of one for the editor to join while it is mounted.
+Without it the document is edited alone.
+
+```tsx
+import { Editor, doorRoomOptions, fetchDocRoomDoor } from '@datalayer/docs';
+
+// Once per document opened: the door says where the room is.
+const options = await doorRoomOptions(
+  () => fetchDocRoomDoor(`${spacerUrl}/api/spacer/v1/sync/document/${id}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  }),
+  id,
+  { id: user.uid, name: user.displayName, color: user.color, avatarUrl: user.avatarUrl },
+);
+
+<Editor id={id} collaboration={options} />;
+```
+
+or, for a host that also uses the room itself:
+
+```tsx
+import { useRoom } from '@datalayer/loro-sync/react';
+
+const { room } = useRoom({ ...options, kind: 'document' });
+{room && <Editor id={id} collaboration={room} />}
+```
+
+- **One websocket per open document.** The room is joined once per address
+  and document, whatever is rendered again; options made again on a render
+  join nothing. The binding and the list of people share it.
+- **The door is not asked again** but when the room reconnects, for a token
+  that is still good: `doorRoomOptions` gives the first connection the token
+  of the answer it already has.
+- **The room says what the editor holds.** `initialEditorState` (`content`
+  for `DocEditor`) is not read; the editor shows the document's skeleton
+  until the room has sent it. Rooms are seeded by their server, never by an
+  editor.
+- **Presence.** The others are listed in the editor's header (`Collaborators`
+  of `@datalayer/primer-addons`), and their carets and selections are drawn
+  in the text, in their color under their name. Presence is throttled by
+  the room (50 ms).
+- **Access.** In a `view` room the editor takes no input and its header
+  says *View only*. A room refused for good (no access, another kind) is
+  said in place of the document, and not retried.
+- **Undo** is the room's: it undoes your changes, not the others'.
+- **Comments** are nodes of the document (`CommentThreadNode`): in a room
+  they reach the others like any other node, with no channel of their own.
+  A host that keeps comments in a service passes `CommentPlugin` an
+  `ApiCommentStore` instead.
+- **Loaded on first use.** The room's code and its CRDT are fetched when an
+  editor is given a `collaboration`, not before.
+
+In the Reactor plugin, `docsShellPlugins({ backendUrl, collaboration })`
+makes the backend's documents rooms: `collaboration` is `{door(id), user,
+links?}`, and `localDocsCollaboration(backendUrl, syncUrl)` is the one of
+`datalayer docs server`.
 
 The plugin opens the documents of the reader's Datalayer spaces: it
 contributes an opener for `document` artifacts to the reactor's
@@ -362,7 +475,7 @@ The first are output components — `JupyterInputOutputExtension`,
 `ComponentPickerMenuExtension` and `InlineCompletionExtension` — placed with
 `useExtensionComponent` or `<ExtensionComponent lexical:extension={…} />`;
 the second stay React plug-ins rendered as children of the composer, as do
-the toolbar, the comments panel and the collaboration provider.
+the toolbar, the comments panel and the collaboration.
 
 Every extension keeps a React plug-in of the same name in `src/plugins` for an
 editor still built with `LexicalComposer`; the plug-in is a thin wrapper over

@@ -49,6 +49,8 @@ import { DocsView } from './DocsView';
 import { NewDocDialog } from './NewDocDialog';
 import { DocActions, DocBlocks, DocCatalog, ShellView } from './points';
 import { DocsToolbarPlugin } from './toolbar';
+import { DocsSharePlugin } from './share';
+import type { DocsCollaboration } from '../collaboration/localServer';
 import { DOCS_COMMANDS, DOCS_DATA_COMMANDS } from './commands';
 import { DOCS_AGENT_TOOLS } from './agentTools';
 import {
@@ -57,6 +59,7 @@ import {
   beginNewDoc,
   closeDoc,
   configureDocsBackend,
+  configureDocsCollaboration,
   configureDocsKernel,
   docById,
   docId,
@@ -164,6 +167,13 @@ export type DocsPluginConfig = {
   backendUrl?: string;
   /** Run the documents' cells on a kernel in the browser (Pyodide) rather than a server's. */
   browserKernel: boolean;
+  /**
+   * What makes the backend's documents rooms, edited with others: the door
+   * of a document, who the reader is, and the links when the host makes
+   * them (`localDocsCollaboration` for `datalayer docs server`). Without it
+   * every document is edited alone and saved through the backend.
+   */
+  collaboration?: DocsCollaboration;
   /** Whether to contribute a "Docs" view to the shell's selector. */
   shellView: boolean;
   /** Its place in the selector. */
@@ -191,6 +201,7 @@ export const DocsPlugin = definePlugin<
     dialogSlot: 'root',
     backendUrl: undefined,
     browserKernel: false,
+    collaboration: undefined,
     shellView: true,
     shellViewOrder: 30,
     keybindings: {
@@ -385,6 +396,7 @@ export const DocsPlugin = definePlugin<
     // startup plugin before it registers any, and the fetch needs the address.
     configureDocsBackend(config.backendUrl);
     configureDocsKernel(config.browserKernel);
+    configureDocsCollaboration(config.collaboration);
     void loadDocsFromBackend();
     return {
       components: [
@@ -414,10 +426,15 @@ export const DocsPlugin = definePlugin<
  * document, the dialog, the commands) and the plugin of the open document's
  * header (Export, Import and Make a copy, as commands and entries of
  * `DocActions`). `DocsPlugin` alone shows a document with no header button.
+ * With a collaboration that makes links, the Share button joins the header.
  */
 export const docsShellPlugins = (
   config: Partial<DocsPluginConfig> = {},
-): PlatformInput[] => [configurePlugin(DocsPlugin, config), DocsToolbarPlugin];
+): PlatformInput[] => [
+  configurePlugin(DocsPlugin, config),
+  DocsToolbarPlugin,
+  ...(config.collaboration?.links ? [DocsSharePlugin] : []),
+];
 
 export {
   DocActions,
@@ -435,6 +452,7 @@ export {
   type DocBlock,
 } from '../context/DocBlocksContext';
 export * from './toolbar';
+export * from './share';
 export {
   getOpenDocEditor,
   setOpenDocEditor,

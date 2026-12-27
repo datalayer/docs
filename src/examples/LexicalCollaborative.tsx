@@ -4,25 +4,15 @@
  * MIT License
  */
 
-/*
- * Copyright (c) 2021-2026 Datalayer, Inc.
- *
- * MIT License
- */
-
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Flash, Heading, Link, Text } from '@primer/react';
+import { Button, Flash, Heading, Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
-import { useCoreStore } from '@datalayer/core';
-import { useIAMStore } from '@datalayer/core/lib/state/substates';
-import { searchWorkspace } from '@datalayer/core/lib/api/spacer/spaces';
 import { LexicalPrimerThemeProvider } from '..';
 import { useExampleThemeStore } from './themeStore';
 
 type CollaboratorIdentity = {
   name: string;
   color: string;
-  clientID: number;
 };
 
 const DEFAULT_ROOM_ID = 'jupyter-lexical-collab-room-1';
@@ -31,11 +21,9 @@ const DEFAULT_ROOM_ID = 'jupyter-lexical-collab-room-1';
  * Where the two panes meet by default: the Loro server `make start` brings up
  * beside Vite (`scripts/loroServer.mjs`, the `loro-sync` Python package).
  *
- * Not the Datalayer spacer. A spacer room is a *document* — the product's own
- * editor passes the uid of a document the person may open — so an invented
- * room name is refused however good the token is, and the client retries in a
- * loop with nothing on screen to say why. The banner below offers a document
- * of the reader's own instead, once there is one to offer.
+ * It serves every room at `<address>/<kind>/<id>` and asks for no token. A
+ * Datalayer document is not offered here: its room is behind a door the
+ * product's own pages ask, with the reader's session.
  */
 const DEFAULT_WEBSOCKET_URL = 'ws://localhost:3002';
 
@@ -80,62 +68,6 @@ const generateRoomId = () =>
 const LexicalCollaborative = () => {
   const [roomId, setRoomId] = useState<string>(() => getRoomIdFromUrl());
   const websocketUrl = getWebsocketUrlFromUrl();
-  const isDatalayerRoom = /spacer/.test(websocketUrl);
-
-  /*
-    A document of the reader's own, to offer as the alternative to the local
-    room: its uid is the room, which is what the product's own editor passes
-    and what the spacer accepts. Asked for only while on the local server and
-    only while signed in — there is nothing to list otherwise.
-  */
-  const { configuration } = useCoreStore();
-  const { token: iamToken } = useIAMStore();
-  const spacerUrl = configuration?.spacerUrl;
-  const [ownDocument, setOwnDocument] = useState<{
-    uid: string;
-    name: string;
-  } | null>(null);
-  useEffect(() => {
-    if (isDatalayerRoom || !spacerUrl || !iamToken) {
-      return;
-    }
-    let current = true;
-    searchWorkspace(
-      { baseUrl: spacerUrl, token: iamToken },
-      { types: 'document', max: 1 },
-    )
-      .then(answer => {
-        const item = answer.items?.[0];
-        if (current && item?.uid) {
-          setOwnDocument({
-            uid: item.uid,
-            name:
-              (item.document_name_s as string) ||
-              (item.name_t as string) ||
-              item.uid,
-          });
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [iamToken, isDatalayerRoom, spacerUrl]);
-
-  /** The address that opens this same example on that document's room. */
-  const datalayerRoomUrl = useMemo(() => {
-    if (!ownDocument || !spacerUrl) {
-      return null;
-    }
-    const url = new URL(window.location.href);
-    url.searchParams.set('example', 'LexicalCollaborative');
-    url.searchParams.set('collabRoom', ownDocument.uid);
-    url.searchParams.set(
-      'collabWs',
-      `${spacerUrl.replace(/\/$/, '').replace(/^http/, 'ws')}/api/spacer/v1/lexical/ws`,
-    );
-    return url.toString();
-  }, [ownDocument, spacerUrl]);
   const [identities, setIdentities] = useState<{
     '1'?: CollaboratorIdentity;
     '2'?: CollaboratorIdentity;
@@ -163,7 +95,6 @@ const LexicalCollaborative = () => {
         [data.pane]: {
           name: data.name,
           color: data.color,
-          clientID: data.clientID,
         },
       }));
     };
@@ -187,10 +118,9 @@ const LexicalCollaborative = () => {
     if (!identity) {
       return fallback;
     }
-    const shortClientId = String(identity.clientID).slice(0, 4);
     return (
       <Text as="span" sx={{ color: identity.color, fontWeight: 'bold' }}>
-        {`${identity.name} ${shortClientId}`}
+        {identity.name}
       </Text>
     );
   };
@@ -246,34 +176,12 @@ const LexicalCollaborative = () => {
           </Box>
         </Box>
 
-        {/* Which server the panes meet on, and what it asks of them. */}
-        <Flash variant={isDatalayerRoom ? 'warning' : 'default'} sx={{ mb: 3 }}>
-          {isDatalayerRoom ? (
-            <>
-              Meeting on the Datalayer spacer at <code>{websocketUrl}</code>. A
-              room there is a document: <code>{roomId}</code> has to be the uid
-              of one you may open, and you have to be signed in, or the panes
-              will be refused and keep retrying.
-            </>
-          ) : (
-            <>
-              Meeting on <code>{websocketUrl}</code>, the room{' '}
-              <code>make start</code> brings up beside the examples.
-              {datalayerRoomUrl && ownDocument ? (
-                <>
-                  {' '}
-                  To use a Datalayer document instead, open{' '}
-                  <Link href={datalayerRoomUrl}>{ownDocument.name}</Link>.
-                </>
-              ) : (
-                <>
-                  {' '}
-                  A Datalayer document can host the room too: sign in, and the
-                  first of your documents is offered here.
-                </>
-              )}
-            </>
-          )}
+        {/* Which server the panes meet on. */}
+        <Flash sx={{ mb: 3 }}>
+          Meeting on <code>{websocketUrl}</code>, the room server{' '}
+          <code>make start</code> brings up beside the examples. Each pane lists
+          the other in its header, and draws its caret and selection in the
+          text.
         </Flash>
 
         <Box

@@ -24,6 +24,7 @@ from .api import build_docs_router
 from .extension import DOCS_PLUGIN_MANIFEST, DocsPlugin
 from .mcp import include_mcp_server
 from .storage import DocStore
+from .sync import SYNC_ROUTE, include_sync
 
 #: This application's UI directory, under ``share/datalayer/reactor/apps``.
 APP_NAME = "docs"
@@ -45,6 +46,7 @@ def create_app(
     ai_inference_url: str | None = None,
     sandbox: LocalCodeSandbox | None = None,
     files_root: str | os.PathLike[str] | None = None,
+    user_name: str | None = None,
 ) -> FastAPI:
     """One platform with the docs plugin, the API under ``/documents``, the UI at ``/``.
 
@@ -59,13 +61,20 @@ def create_app(
     ``files_root`` is the folder the agent's MCP server works in
     (:mod:`datalayer_docs.mcp`, at ``/mcp``): ``server`` gives the folder it
     runs in, as it gives the code sandbox. Without it, no MCP server.
+
+    Every document is a room two tabs edit together (:mod:`datalayer_docs.sync`,
+    under ``/sync``); ``user_name`` is who the local person is in it
+    (``$DATALAYER_DOCS_USER`` when unset; the OS user beyond that).
     """
     platform = PluginPlatform(extension_group="datalayer.docs.extensions")
     plugin = DocsPlugin(DocStore(docs_dir))
     platform.register_plugin(DOCS_PLUGIN_MANIFEST, plugin)
     app = create_reactor_host(platform, title="Datalayer Docs", discover=False)
+    include_sync(app, plugin.store, user_name=user_name)
     config: dict[str, Any] = {
         "documents_url": "/documents",
+        # The rooms of the documents: the door, the room, who the person is, the links.
+        "sync_url": SYNC_ROUTE,
         "ai_inference_url": ai_inference_url or os.environ.get("DATALAYER_AI_INFERENCE_URL") or None,
         # The agent's code sandbox, started by `server` before it listens.
         "sandbox": sandbox.describe() if sandbox is not None else None,

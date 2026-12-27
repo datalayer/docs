@@ -25,11 +25,16 @@
  * (`openExample`) joins the catalog read-only, under the `example` family:
  * every write to it is refused, a copy of it is what is edited.
  *
+ * With a collaboration (`configureDocsCollaboration`), a document of the
+ * backend is a room: its editor is bound to the room, which keeps it; the
+ * catalog's copy follows the editor (`mirrorDoc`) and saves nothing.
+ *
  * @module plugin/store
  */
 
 import { useSyncExternalStore } from 'react';
 import type { OpenArtifactRequest } from '@datalayer/reactor';
+import type { DocsCollaboration } from '../collaboration/localServer';
 import starterDocument from './starterDocument.json';
 import exampleDocuments from './exampleDocuments.json';
 
@@ -85,6 +90,8 @@ export type DocsState = {
   backendUrl?: string;
   /** Whether the documents' cells run on a kernel in the browser (Pyodide). */
   browserKernel: boolean;
+  /** What makes the backend's documents rooms, edited with others; none: each is edited alone. */
+  collaboration?: DocsCollaboration;
   /** The last thing the backend said that went wrong, for the list to show. */
   error?: string;
 };
@@ -175,12 +182,71 @@ export const cancelNewDoc = (): void =>
   set({ creating: false, creatingFrom: undefined });
 export const configureDocsKernel = (browserKernel: boolean): void =>
   set({ browserKernel });
+export const configureDocsCollaboration = (
+  collaboration: DocsCollaboration | undefined,
+): void => set({ collaboration });
+
+/**
+ * Whether a document is a room: one the backend keeps, when the plugin was
+ * given a collaboration. A document of a space, an example, a host's or a
+ * contribution's is edited alone.
+ */
+export const isRoomDoc = (entry: Pick<DocEntry, 'source'>): boolean =>
+  !!state.collaboration &&
+  !!state.backendUrl &&
+  (entry.source === 'backend' || entry.source === 'session');
+
+/**
+ * Keep the catalog's copy of a room's document in step with its editor:
+ * nothing is saved, the room's server keeps the document. What reads the
+ * catalog (the list, an export, a rename) reads what is on screen.
+ */
+export const mirrorDoc = (id: string, content: DocContent): void => {
+  const current = docById(id);
+  if (!current || !isDocContent(content)) {
+    return;
+  }
+  catalog.set(id, { ...current, content });
+  refreshEntries();
+};
+
+/** The documents whose room is view only, by id: read here, not written. */
+let viewOnly: ReadonlySet<string> = new Set();
+
+/** Say whether a document's room is view only, as its door answered. */
+export const setDocViewOnly = (id: string, view: boolean): void => {
+  if (viewOnly.has(id) === view) {
+    return;
+  }
+  const next = new Set(viewOnly);
+  if (view) {
+    next.add(id);
+  } else {
+    next.delete(id);
+  }
+  viewOnly = next;
+  emit();
+};
+
+/** Whether a document is open to view only. */
+export const isViewOnlyDoc = (id: string): boolean => viewOnly.has(id);
+
+/** Refuse a write to a document open to view only. */
+export const refuseViewOnly = (id: string): void => {
+  if (viewOnly.has(id)) {
+    throw new Error(
+      `${id} is open to view only: what opened it does not let it be changed.`,
+    );
+  }
+};
+
 export const configureDocsBackend = (backendUrl: string | undefined): void =>
   set({ backendUrl: backendUrl ? backendUrl.replace(/\/+$/, '') : undefined });
 
 /** For tests, and a host that rebuilds its reactor. */
 export const resetDocsState = (): void => {
   state = INITIAL;
+  viewOnly = new Set();
   catalog = new Map();
   entries = [];
   emit();
@@ -489,6 +555,7 @@ const writeDoc = async (
     throw new Error(`There is no document ${id}.`);
   }
   refuseExample(current);
+  refuseViewOnly(id);
   if (!isDocContent(patch.content)) {
     throw new Error(
       '`content` must be a Lexical editor state: an object with a `root`.',
@@ -538,6 +605,7 @@ export const removeDoc = async (id: string): Promise<boolean> => {
   if (!current) {
     return false;
   }
+  refuseViewOnly(id);
   if (current.source === 'space') {
     spaceWriters.delete(id);
   } else if (!isExampleDoc(current)) {

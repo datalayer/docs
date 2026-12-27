@@ -108,7 +108,8 @@ export class LexicalAdapter {
 
   /**
    * Why a write is refused, when the editor is read-only (an example opened
-   * as itself): a tool may read its blocks, never change them.
+   * as itself, a document whose room is view only): a tool may read its
+   * blocks, never change them.
    */
   private refusedWhenReadOnly(): OperationResult | undefined {
     return this._editor.isEditable()
@@ -116,7 +117,7 @@ export class LexicalAdapter {
       : {
           success: false,
           error:
-            'This document is read-only (an example): make a copy of it to change it.',
+            'This document is read-only (an example, or one open to view only): make a copy of it to change it.',
         };
   }
 

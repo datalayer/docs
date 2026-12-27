@@ -2,6 +2,29 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## Unreleased
+
+### Added
+
+- **A document is edited together.** A document of `datalayer docs server`
+  open in two tabs is one room: each tab sees the other's changes, caret
+  and selection, and the header lists who else is there. The server serves
+  the rooms (`/sync`), keeps them in the document's `.docs` file, and says
+  who you are (`--user-name`, `$DATALAYER_DOCS_USER`, else the OS user).
+- **Links.** *Share* in a document's header, and `datalayer docs share`,
+  make a link to view a document or to edit it; `docs unshare` and *Remove
+  its links* take them away.
+
+### Changed
+
+- **The editor takes one `collaboration` prop**: a `document` room of
+  `@datalayer/loro-sync` 1.1, or the options of one to join. The earlier
+  fields (`websocketUrl`, `username`, `cursorColor`, `awarenessData`,
+  `providerFactory`, `onIdentityResolved`, `onInitialization`) are gone.
+  The room's code is loaded on first use.
+- **`CommentPlugin` has no `providerFactory`**, and the package no longer
+  depends on `yjs`, `y-websocket` and `@lexical/yjs`.
+
 ## 1.0.12
 
 ### Changed

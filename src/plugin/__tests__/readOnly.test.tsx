@@ -86,7 +86,7 @@ describe('the editor of an example', () => {
     const refusal = {
       success: false,
       error:
-        'This document is read-only (an example): make a copy of it to change it.',
+        'This document is read-only (an example, or one open to view only): make a copy of it to change it.',
     };
     await expect(
       adapter.insertBlock(

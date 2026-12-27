@@ -23,7 +23,11 @@
  *
  * The address and the open document are kept in step: `/documents/<id>`
  * opens that document (once the server's list has it), and opening one puts
- * its address in the bar.
+ * its address in the bar. What follows the `?` stays: a link's token
+ * (`?share=`) and the name a tab goes by (`?as=`).
+ *
+ * A document is a room: two tabs on it see each other's changes, carets
+ * and selections, and its header lists who else is there.
  */
 
 import { useEffect, useMemo, useRef } from 'react';
@@ -47,6 +51,7 @@ import {
   type PageAgentMcpServer,
   type PageAgentSandbox,
 } from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
+import type { DocsCollaboration } from '../../src/collaboration';
 import {
   docsShellPlugins,
   closeDoc,
@@ -86,7 +91,11 @@ function useAddressBar(): void {
     const next = open ? `${DOCS_ROUTE}/${docId(open)}` : '/';
     if (open || resolved.current) {
       if (window.location.pathname !== next) {
-        window.history.replaceState(window.history.state, '', next);
+        window.history.replaceState(
+          window.history.state,
+          '',
+          `${next}${window.location.search}`,
+        );
       }
       resolved.current = true;
     }
@@ -101,6 +110,8 @@ export type DocsHostConfig = {
   sandbox?: PageAgentSandbox;
   /** The MCP server `docs server` serves the agent at `/mcp`: the file tools of its folder. */
   mcpServer?: PageAgentMcpServer;
+  /** The rooms `docs server` serves: a document open in two tabs is edited together. */
+  collaboration?: DocsCollaboration;
 };
 
 const createReactor = (config: DocsHostConfig) =>
@@ -110,6 +121,7 @@ const createReactor = (config: DocsHostConfig) =>
     ...docsShellPlugins({
       backendUrl: BACKEND_URL,
       browserKernel: true,
+      collaboration: config.collaboration,
     }),
     // The Datalayer design illustrations as components a deck block's
     // slides may name, offered by its Edit slide panel: fetched when a deck

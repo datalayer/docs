@@ -15,6 +15,7 @@ import {
   readPageAgentMcpServer,
   readPageAgentSandbox,
 } from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
+import { localDocsCollaboration } from '../../src/collaboration';
 import App, { type DocsHostConfig } from './App';
 
 /**
@@ -56,6 +57,7 @@ async function hostConfig(): Promise<DocsHostConfig> {
     ai_inference_url?: unknown;
     sandbox?: unknown;
     mcp_server?: unknown;
+    sync_url?: unknown;
   };
   try {
     const response = await fetch(`${BACKEND_URL}/config`, {
@@ -77,17 +79,35 @@ async function hostConfig(): Promise<DocsHostConfig> {
     // The agent's MCP server, which `docs server` serves at /mcp: the file
     // tools of its folder. A description this page cannot read fails here.
     mcpServer: readPageAgentMcpServer(body.mcp_server),
+    // The rooms the server keeps, who the reader is in them and its links:
+    // asked once, here. A server that says it has rooms and then does not
+    // answer for them fails here, said.
+    ...(typeof body.sync_url === 'string'
+      ? {
+          collaboration: await localDocsCollaboration(
+            BACKEND_URL,
+            body.sync_url,
+          ),
+        }
+      : {}),
   };
 }
 
 applyDefaultTheme();
 
-void hostConfig().then(config =>
-  createRoot(document.getElementById('root')!).render(
-    <React.StrictMode>
-      <ThemedProvider useStore={useThemeStore}>
-        <App config={config} />
-      </ThemedProvider>
-    </React.StrictMode>,
-  ),
-);
+void hostConfig()
+  .then(config =>
+    createRoot(document.getElementById('root')!).render(
+      <React.StrictMode>
+        <ThemedProvider useStore={useThemeStore}>
+          <App config={config} />
+        </ThemedProvider>
+      </React.StrictMode>,
+    ),
+  )
+  .catch((error: unknown) => {
+    // What the server was started with could not be read: said on the page.
+    document.getElementById('root')!.textContent =
+      `Datalayer Docs could not start: ${error instanceof Error ? error.message : String(error)}`;
+    throw error;
+  });

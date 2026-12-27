@@ -9,6 +9,11 @@
  * the document's editor state, saving every change back through the store
  * (to the backend when the plugin was given one), a moment after typing stops.
  *
+ * A document that is a room (the plugin was given a collaboration, and the
+ * backend keeps the document) is edited with whoever else has it open: its
+ * door is asked once when it opens, the editor is bound to the room, and
+ * the room's server keeps it: nothing is saved from here.
+ *
  * An example opened as itself is read-only: its editor is not editable, it
  * saves nothing, and its header offers to make a copy of it instead.
  *
@@ -32,7 +37,9 @@ import { type AnyLexicalExtensionArgument } from 'lexical';
 import { Button, Flash, Label, Spinner, Text } from '@primer/react';
 import {
   DownloadIcon,
+  LinkIcon,
   RepoForkedIcon,
+  TrashIcon,
   UploadIcon,
   type Icon,
 } from '@primer/octicons-react';
@@ -51,6 +58,7 @@ import {
   createSaveExtension,
 } from '../editor/hostExtensions';
 import { setOpenDocEditor } from './openEditor';
+import { useDocRoom } from './useDocRoom';
 import {
   DocActions,
   DocBlocks,
@@ -61,6 +69,8 @@ import {
 import {
   docId,
   isExampleDoc,
+  isRoomDoc,
+  mirrorDoc,
   replaceDoc,
   useDocsState,
   useOpenDoc,
@@ -80,6 +90,8 @@ const HEADER_ICONS: Record<string, Icon> = {
   download: DownloadIcon,
   upload: UploadIcon,
   'repo-forked': RepoForkedIcon,
+  link: LinkIcon,
+  trash: TrashIcon,
 };
 
 /** A header entry with the command it names, as the header draws it. */
@@ -151,7 +163,7 @@ export const docHeaderItems = (
 
 export const DocsView = (): JSX.Element | null => {
   const open = useOpenDoc();
-  const { browserKernel } = useDocsState();
+  const { browserKernel, collaboration } = useDocsState();
   const id = open ? docId(open) : undefined;
   const revision = open?.revision ?? 0;
   const platform = useReactorPlatform();
@@ -169,6 +181,8 @@ export const DocsView = (): JSX.Element | null => {
   }
   const blocks = held.current;
   const example = open ? isExampleDoc(open) : false;
+  // A room: edited with others, and kept by the room's server.
+  const shared = open ? isRoomDoc(open) : false;
   const tracker = useMemo(() => createDocTracker(), [id, revision]);
   // The state the editor starts from is read once per document: a save
   // rewrites the catalog's copy, and the editor must not be rebuilt for it.
@@ -191,21 +205,30 @@ export const DocsView = (): JSX.Element | null => {
       blocks,
     };
   }
+  // The room of the open document, from its door: asked once per document
+  // opened, never on a render.
+  const roomNow = useDocRoom(shared ? collaboration : undefined, id, key);
   const extensions = useMemo<AnyLexicalExtensionArgument[]>(
     () =>
       !id
         ? []
         : example
           ? [ReadOnlyExtension, tracker.extension]
-          : [
-              tracker.extension,
-              createSaveExtension(content => {
-                void replaceDoc(id, { content }, { revision }).catch(error =>
-                  console.error(`[docs] ${id} was not saved`, error),
-                );
-              }),
-            ],
-    [id, revision, example, tracker],
+          : shared
+            ? [
+                tracker.extension,
+                // The room keeps the document: the catalog's copy follows.
+                createSaveExtension(content => mirrorDoc(id, content)),
+              ]
+            : [
+                tracker.extension,
+                createSaveExtension(content => {
+                  void replaceDoc(id, { content }, { revision }).catch(error =>
+                    console.error(`[docs] ${id} was not saved`, error),
+                  );
+                }),
+              ],
+    [id, revision, example, shared, tracker],
   );
   // The editor on screen, for the header's commands: its state is ahead of
   // the catalog's while a save waits.
@@ -228,12 +251,12 @@ export const DocsView = (): JSX.Element | null => {
     }
     saved.current = blocks;
     const content = tracker.content();
-    if (id && !example && content) {
+    if (id && !example && !shared && content) {
       void replaceDoc(id, { content }, { revision }).catch(error =>
         console.error(`[docs] ${id} was not saved`, error),
       );
     }
-  }, [blocks, id, example, revision, tracker]);
+  }, [blocks, id, example, shared, revision, tracker]);
   const [said, setSaid] = useState<{ error: boolean; text: string }>();
   // What went wrong belongs to the document it went wrong on.
   useEffect(() => setSaid(undefined), [id]);
@@ -379,13 +402,28 @@ export const DocsView = (): JSX.Element | null => {
       {/* The editor reports itself to the Lexical context (useLexical). */}
       <LexicalProvider key={key}>
         <Suspense fallback={<Spinner size="medium" />}>
-          <Editor
-            id={id}
-            initialEditorState={initial.current.state}
-            extensions={extensions}
-            blocks={blocks}
-            lite={browserKernel}
-          />
+          {!shared ? (
+            <Editor
+              id={id}
+              initialEditorState={initial.current.state}
+              extensions={extensions}
+              blocks={blocks}
+              lite={browserKernel}
+            />
+          ) : roomNow?.error ? (
+            // Refused at the door: said, and not edited alone behind the room's back.
+            <Flash variant="danger">{roomNow.error}</Flash>
+          ) : roomNow?.options ? (
+            <Editor
+              id={id}
+              collaboration={roomNow.options}
+              extensions={extensions}
+              blocks={blocks}
+              lite={browserKernel}
+            />
+          ) : (
+            <Spinner size="medium" />
+          )}
         </Suspense>
       </LexicalProvider>
     </Box>

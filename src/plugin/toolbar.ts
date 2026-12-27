@@ -31,6 +31,7 @@ import {
   docId,
   getDocsState,
   isExampleDoc,
+  isViewOnlyDoc,
   type DocContent,
   type DocEntry,
 } from './store';
@@ -122,8 +123,11 @@ const importAs = async (
   return { ok: true };
 };
 
-/** Whether the open document takes changes: an example does not. */
-const editable = (): boolean => !isExampleDoc(opened().entry);
+/** Whether the open document takes changes: an example does not, nor one open to view only. */
+const editable = (): boolean => {
+  const { id, entry } = opened();
+  return !isExampleDoc(entry) && !isViewOnlyDoc(id);
+};
 
 const IMPORT_FILE = {
   accept: DOC_IMPORT_ACCEPT,

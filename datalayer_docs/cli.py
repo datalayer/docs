@@ -17,6 +17,8 @@ runs the same group.
     datalayer docs show <id>           # one document, as JSON
     datalayer docs text <id|file>      # its plain text
     datalayer docs delete <id>
+    datalayer docs share <id>          # a link to one document: view, or update
+    datalayer docs unshare <link id>
 """
 
 from __future__ import annotations
@@ -170,12 +172,18 @@ def server(
     ui: bool = typer.Option(True, "--ui/--no-ui", help="Serve the built interface at /."),
     open_browser: bool = typer.Option(True, "--open/--no-open", help="Open the interface in a browser."),
     reload: bool = typer.Option(False, "--reload", help="Reload on code changes (development)."),
+    user_name: Optional[str] = typer.Option(
+        None, "--user-name", help="Who you are to the other tabs of a document (else $DATALAYER_DOCS_USER, else the OS user)."
+    ),
 ) -> None:
     """Serve the documents API and interface, optionally opening one document file.
 
     The agent beside the documents gets a code sandbox: a Jupyter kernel on
     this machine, working in the folder the command runs in; and an MCP
     server at /mcp whose tools list, read and write the files of that folder.
+
+    A document open in two tabs is edited together: each tab sees the other's
+    changes, caret and selection. `docs share` makes a link to one document.
     """
     from reactor.host import run_reactor_host
     from reactor_mcp_server import local_mcp_line
@@ -216,7 +224,9 @@ def server(
         # Before the host listens: a sandbox that cannot start ends the command.
         with _serving_sandbox(host) as sandbox:
             # The agent's MCP server works in the sandbox's folder: loopback only, as it.
-            application = create_app(with_ui=ui, docs_dir=selected_dir, sandbox=sandbox, files_root=sandbox.root)
+            application = create_app(
+                with_ui=ui, docs_dir=selected_dir, sandbox=sandbox, files_root=sandbox.root, user_name=user_name
+            )
             typer.secho(local_mcp_line(application.state.mcp_host, f"http://{host}:{port}"), fg=typer.colors.GREEN, err=True)
             typer.secho(f"Datalayer Docs on {url}", fg=typer.colors.GREEN, err=True)
             if open_browser and ui:
@@ -379,7 +389,61 @@ def delete(
     if not yes and not typer.confirm(f"Delete {doc_id}?"):
         raise typer.Exit(code=1)
     store.delete(doc_id)
+    # What was kept of its room, and its links, go with it.
+    from .sync import DocShares, DocsRoomStore
+
+    DocsRoomStore(store).forget(doc_id)
+    DocShares(store.directory).forget(doc_id)
     typer.echo(f"Deleted {doc_id}.")
+
+
+@app.command()
+def share(
+    doc_id: str = typer.Argument(..., help="The document id, `collection/slug` or `slug`."),
+    access: str = typer.Option("view", "--access", help="What the link gives: view or update."),
+    port: int = typer.Option(DEFAULT_PORT, help="The port `docs server` listens on, for the address printed."),
+    docs_dir: Optional[Path] = typer.Option(None, "--docs-dir"),
+) -> None:
+    """Make a link to one document: whoever opens it may view it, or change it.
+
+    The link works where `docs server` answers: this machine, or a tunnel you
+    run to it. The server has no accounts: without a link, a visitor is you.
+    The token is printed once and not kept; `docs unshare` takes a link away.
+    """
+    from .sync import SHARE_ARGUMENT, DocShares
+
+    store = _store(docs_dir)
+    try:
+        store.get(doc_id)
+    except (DocNotFound, InvalidDocId):
+        typer.secho(f"There is no document {doc_id}.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from None
+    try:
+        record, token = DocShares(store.directory).create(doc_id, access)
+    except ValueError as error:
+        typer.secho(str(error), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from None
+    typer.echo(f"Link {record['id']} ({record['access']}) to {doc_id}:")
+    typer.echo(f"http://127.0.0.1:{port}/documents/{doc_id}?{SHARE_ARGUMENT}={token}")
+
+
+@app.command()
+def unshare(
+    share_id: str = typer.Argument(..., help="The link's id, as `docs share` printed it."),
+    docs_dir: Optional[Path] = typer.Option(None, "--docs-dir"),
+) -> None:
+    """Take a link away: it opens nothing from now on.
+
+    A tab already in the room through it stays until it reconnects; the
+    interface's Share dialog closes it at once.
+    """
+    from .sync import DocShares
+
+    record = DocShares(_store(docs_dir).directory).revoke(share_id)
+    if record is None:
+        typer.secho(f"There is no link {share_id}.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+    typer.echo(f"Link {share_id} to {record['document']} is gone.")
 
 
 #: What `docs about` says: what Docs is, what it does here, where to read more.
@@ -435,7 +499,7 @@ def about() -> None:
 manifest = PluginManifest(
     name="docs",
     version=__version__,
-    description="The `docs` command group: about, new, server, ls, show, text, delete.",
+    description="The `docs` command group: about, new, server, ls, show, text, delete, share, unshare.",
     author="Datalayer",
     tags=["cli", "docs"],
 )

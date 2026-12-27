@@ -27,6 +27,7 @@ def test_the_plugin_is_registered_once_and_the_api_uses_its_store(tmp_path: Path
     assert [d["id"] for d in client.get("/documents").json()] == ["t/one"]
     assert client.get("/config").json() == {
         "documents_url": "/documents",
+        "sync_url": "/sync",
         "ai_inference_url": "https://inference.test",
         "sandbox": None,
         "mcp_server": None,

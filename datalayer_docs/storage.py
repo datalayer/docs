@@ -25,7 +25,7 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Optional
 
 #: Where documents are kept when nothing says otherwise.
 DEFAULT_DOCS_DIR = Path("~/.datalayer/docs").expanduser()
@@ -156,6 +156,8 @@ def migrate_store(directory: Path | str | None = None, dry_run: bool = False) ->
     for path in sorted(root.rglob("*")):
         if not path.is_file() or path.suffix not in LEGACY_SUFFIXES:
             continue
+        if any(part.startswith(".") for part in path.relative_to(root).parts):
+            continue  # the store's own files (.sync keeps the rooms): not documents
         try:
             read_document(json.loads(path.read_text(encoding="utf-8")))
         except (OSError, ValueError):
@@ -171,6 +173,11 @@ def migrate_store(directory: Path | str | None = None, dry_run: bool = False) ->
     return renames
 
 
+#: What a store tells a subscriber: the document's id, the content written
+#: (``None`` when it was deleted), and what the writer said it is.
+DocListener = Callable[[str, Optional[dict[str, Any]], Any], None]
+
+
 class DocStore:
     """The directory of documents."""
 
@@ -180,6 +187,27 @@ class DocStore:
         # it, and it must land in the same directory `--docs-dir` chose.
         chosen = directory or os.environ.get("DATALAYER_DOCS_DIR")
         self.directory = Path(chosen).expanduser() if chosen else DEFAULT_DOCS_DIR
+        self._listeners: list[DocListener] = []
+
+    def subscribe(self, listener: DocListener) -> Callable[[], None]:
+        """Be told of every write and delete made through this store.
+
+        ``listener(id, content, origin)``: the content written, or ``None``
+        for a delete; ``origin`` is what the writer passed, so a listener
+        knows its own writes. Called on the writer's thread, after the file
+        changed. Returns the function that ends the subscription.
+        """
+        self._listeners.append(listener)
+
+        def unsubscribe() -> None:
+            if listener in self._listeners:
+                self._listeners.remove(listener)
+
+        return unsubscribe
+
+    def _tell(self, identifier: str, content: Optional[dict[str, Any]], origin: Any) -> None:
+        for listener in list(self._listeners):
+            listener(identifier, content, origin)
 
     def path(self, identifier: str) -> Path:
         collection, slug = split_id(identifier)
@@ -213,7 +241,9 @@ class DocStore:
         collection, slug = split_id(identifier)
         return self._record(collection, slug, path)
 
-    def put(self, collection: str, slug: str, title: str, content: dict[str, Any]) -> DocRecord:
+    def put(
+        self, collection: str, slug: str, title: str, content: dict[str, Any], *, origin: Any = None
+    ) -> DocRecord:
         identifier = doc_id(collection, slug)
         path = self.path(identifier)
         read_document({"title": title, "content": content})  # refuses what is not a document
@@ -226,10 +256,12 @@ class DocStore:
             encoding="utf-8",
         )
         temporary.replace(path)
+        self._tell(identifier, content, origin)
         return DocRecord(identifier, collection, slug, title, content)
 
-    def delete(self, identifier: str) -> None:
+    def delete(self, identifier: str, *, origin: Any = None) -> None:
         path = self.path(identifier)
         if not path.is_file():
             raise DocNotFound(identifier)
         path.unlink()
+        self._tell(identifier, None, origin)

@@ -43,3 +43,10 @@ export const EditorCollaborationContext =
 
 export const useEditorCollaboration = (): EditorCollaborationState =>
   useContext(EditorCollaborationContext);
+
+/**
+ * Whether the people of the room list the local person too, first: on in a
+ * split view, where each side shows both connections of the one person.
+ * Elsewhere the list is of the others only.
+ */
+export const CollaborationSelfContext = createContext(false);

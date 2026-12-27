@@ -28,9 +28,20 @@
  *
  * A document is a room: two tabs on it see each other's changes, carets
  * and selections, and its header lists who else is there.
+ *
+ * Signed in to Datalayer, the header offers "Split view" while a document
+ * is open: the document beside itself, on a second connection to its room
+ * (`SecondPane`), so one person sees what two collaborators see of each
+ * other. Off, nothing of it is mounted.
  */
 
-import { useEffect, useMemo, useRef } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { buildReactorFromPlugins, configurePlugin } from '@datalayer/reactor';
 import { ReactorSlot, useReactor } from '@datalayer/reactor/react';
 import { Button } from '@primer/react';
@@ -45,27 +56,41 @@ import { ShellPlugin } from '@datalayer/reactor-shell';
 import { PluginsManagerPlugin } from '@datalayer/reactor-manager';
 import { CommandsPlugin } from '@datalayer/reactor-commands';
 import { DecksDesignSvgPlugin } from '@datalayer/decks/plugin/design-svg';
-import { SpacesPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/spaces';
+import {
+  SpacesPlugin,
+  datalayerSpaces,
+} from '@datalayer/agent-runtimes/lib/agents/plugins/spaces';
 import {
   PageAgentPlugin,
   type PageAgentMcpServer,
   type PageAgentSandbox,
 } from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
 import type { DocsCollaboration } from '../../src/collaboration';
+import { SplitView, SplitViewToggle } from '../../src/collaboration/SplitView';
+import {
+  isSplitView,
+  splitViewOffer,
+} from '../../src/collaboration/splitViewState';
 import {
   docsShellPlugins,
   closeDoc,
   docById,
   docId,
+  isRoomDoc,
   openDoc,
   useDocEntries,
+  useDocsState,
   useOpenDoc,
 } from '../../src/plugin';
 import { DOCS_AGENT } from './agent';
 import { FrontPage } from './FrontPage';
+import { SecondPane } from './SecondPane';
 
 const BACKEND_URL: string = __DOCS_BACKEND_URL__ || window.location.origin;
 const DOCS_ROUTE = '/documents';
+
+/** Whether somebody is signed in to Datalayer: the session of the spaces and of the agent. */
+const signedInNow = (): boolean => datalayerSpaces.session().signedIn;
 
 /** The document id the address names, if any. */
 const addressedDoc = (): string | undefined => {
@@ -171,6 +196,23 @@ export default function App({ config = {} }: { config?: DocsHostConfig }) {
   const reactor = useMemo(() => createReactor(config), []);
   useReactor(reactor);
   useAddressBar();
+  // The split view: asked for with the header's toggle, and offered to who
+  // is signed in to Datalayer (the session of the agent and the spaces)
+  // while the open document is in a room.
+  const [splitWanted, setSplitWanted] = useState(false);
+  const signedIn = useSyncExternalStore(
+    datalayerSpaces.subscribe,
+    signedInNow,
+  );
+  const open = useOpenDoc();
+  // Read again when the page's rooms are configured: `isRoomDoc` reads them.
+  useDocsState();
+  const offer = splitViewOffer({
+    signedIn,
+    open: Boolean(open),
+    room: open ? isRoomDoc(open) : false,
+  });
+  const split = isSplitView(splitWanted, offer);
   return (
     <>
       <ReactorSlot slot="root" />
@@ -189,6 +231,12 @@ export default function App({ config = {} }: { config?: DocsHostConfig }) {
       >
         <Box sx={{ fontWeight: 'bold' }}>Datalayer Docs</Box>
         <Box sx={{ flex: 1 }} />
+        <SplitViewToggle
+          offer={offer}
+          checked={split}
+          onChange={setSplitWanted}
+          unavailable="This document is in no room: only a document the server keeps is edited with others."
+        />
         <HomeButton />
         <ReactorSlot slot="header" />
       </Box>
@@ -225,7 +273,21 @@ export default function App({ config = {} }: { config?: DocsHostConfig }) {
           as="main"
           sx={{ flex: '1 1 auto', minWidth: 0, px: [3, 3, 4], py: [3, 3, 4] }}
         >
-          <MainSlot />
+          <SplitView
+            split={split}
+            // The viewport, less the header and the page's margins.
+            height="calc(100dvh - 113px)"
+            second={() =>
+              open ? (
+                <SecondPane
+                  id={docId(open)}
+                  editorKey={`${docId(open)}@${open.revision ?? 0}`}
+                />
+              ) : null
+            }
+          >
+            <MainSlot />
+          </SplitView>
         </Box>
         {/* Where the agent's chat docks when "Sidebar panel" is picked in its
             header (agent-runtimes' PAGE_AGENT_SIDEBAR_ATTRIBUTE): empty, and

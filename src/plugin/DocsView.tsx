@@ -161,15 +161,12 @@ export const docHeaderItems = (
   return items;
 };
 
-export const DocsView = (): JSX.Element | null => {
-  const open = useOpenDoc();
-  const { browserKernel, collaboration } = useDocsState();
-  const id = open ? docId(open) : undefined;
-  const revision = open?.revision ?? 0;
-  const platform = useReactorPlatform();
-  const actions = useContributions(DocActions);
-  // The blocks plugins add to the insert menus. The list is kept while its
-  // blocks are the same: the editor is rebuilt when it changes.
+/**
+ * The blocks plugins add to the insert menus. The list is kept while its
+ * blocks are the same: an editor is rebuilt when it changes. Every editor of
+ * a document is built with them, so that each knows the nodes of the others.
+ */
+export const useDocBlocks = (): readonly DocBlock[] => {
   const contributedBlocks = useContributions(DocBlocks);
   const held = useRef<readonly DocBlock[]>([]);
   const nextBlocks = contributedBlocks.map(each => each.value);
@@ -179,7 +176,17 @@ export const DocsView = (): JSX.Element | null => {
   ) {
     held.current = nextBlocks;
   }
-  const blocks = held.current;
+  return held.current;
+};
+
+export const DocsView = (): JSX.Element | null => {
+  const open = useOpenDoc();
+  const { browserKernel, collaboration } = useDocsState();
+  const id = open ? docId(open) : undefined;
+  const revision = open?.revision ?? 0;
+  const platform = useReactorPlatform();
+  const actions = useContributions(DocActions);
+  const blocks = useDocBlocks();
   const example = open ? isExampleDoc(open) : false;
   // A room: edited with others, and kept by the room's server.
   const shared = open ? isRoomDoc(open) : false;

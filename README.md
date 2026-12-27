@@ -114,6 +114,12 @@ sees the other's changes as they are typed, its caret and its selection in
 its color under its name, and the document's header lists who else is
 there. Nothing is to be switched on.
 
+To see it without a second tab, sign in to Datalayer (the agent's sign-in)
+and switch on **Split view** in the header: the open document is shown
+beside itself, the second side on a connection of its own to the room.
+Each side lists two people, both you, and draws the other side's caret and
+selection; what is typed on one side reaches the other through the server.
+
 Each document is a room of [`loro-sync`](https://github.com/datalayer/loro-sync),
 one websocket per open document. The routes have the shape of the Datalayer
 cloud's, so the interface opens a local document and a cloud one the same

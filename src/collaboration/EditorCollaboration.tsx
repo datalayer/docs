@@ -21,12 +21,16 @@
  */
 
 import type { JSX } from 'react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Label } from '@primer/react';
 import { EyeIcon } from '@primer/octicons-react';
 import { Box, Collaborators } from '@datalayer/primer-addons';
-import { LoroCollaborationPlugin } from '@datalayer/loro-sync/lexical';
+import {
+  CollaborationContext,
+  LoroCollaborationPlugin,
+  type CollaborationContextType,
+} from '@datalayer/loro-sync/lexical';
 import {
   useCollaborators,
   useRoom,
@@ -38,7 +42,10 @@ import {
   type DocCollaboration,
   type DocRoom,
 } from './room';
-import type { EditorCollaborationState } from './state';
+import {
+  CollaborationSelfContext,
+  type EditorCollaborationState,
+} from './state';
 
 export type EditorCollaborationReport = EditorCollaborationState & {
   /** Which collaboration this is the state of: `collaborationKey`. */
@@ -76,18 +83,35 @@ function People({
 }): JSX.Element {
   // The same array until presence changes: nothing is mapped again on a render.
   const present = useCollaborators(room);
-  const collaborators = useMemo(
-    () =>
-      present.map(collaborator => ({
-        id: collaborator.id,
-        name: collaborator.name,
-        color: collaborator.color,
-        avatarUrl: collaborator.avatarUrl,
-        focused: collaborator.focused,
-        detail: whereabouts(collaborator.selection),
-      })),
-    [present],
-  );
+  // In a split view the local person is listed too, first: read when
+  // presence changes, the local person's own changes included.
+  const listSelf = useContext(CollaborationSelfContext);
+  const collaborators = useMemo(() => {
+    const others = present.map(collaborator => ({
+      id: collaborator.id,
+      name: collaborator.name,
+      color: collaborator.color,
+      avatarUrl: collaborator.avatarUrl,
+      focused: collaborator.focused,
+      detail: whereabouts(collaborator.selection),
+    }));
+    if (!listSelf) {
+      return others;
+    }
+    const self = room.presence.getUser();
+    const local = room.presence.local();
+    return [
+      {
+        id: self.id,
+        name: self.name,
+        color: self.color,
+        avatarUrl: self.avatarUrl,
+        focused: local?.focused === true,
+        detail: whereabouts(local?.selection ?? null),
+      },
+      ...others,
+    ];
+  }, [present, listSelf, room]);
   return (
     <Box style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       {offline && <Label variant="secondary">Reconnecting</Label>}
@@ -132,6 +156,19 @@ export function EditorCollaboration({
     [room],
   );
 
+  // What the binding writes of its room, kept by this editor: two editors
+  // on one page (a split view) do not write over each other's.
+  const bound = useMemo<CollaborationContextType>(
+    () => ({
+      isCollabActive: false,
+      name: '',
+      color: '',
+      clientID: '',
+      room: null,
+    }),
+    [],
+  );
+
   const key = collaborationKey(collaboration);
   const failure = error?.fatal
     ? error.message || `The room refused this connection (${error.code}).`
@@ -168,11 +205,13 @@ export function EditorCollaboration({
   }
   return (
     <>
-      <LoroCollaborationPlugin
-        room={room}
-        shouldBootstrap={false}
-        onInitialization={onInitialization}
-      />
+      <CollaborationContext.Provider value={bound}>
+        <LoroCollaborationPlugin
+          room={room}
+          shouldBootstrap={false}
+          onInitialization={onInitialization}
+        />
+      </CollaborationContext.Provider>
       {header &&
         createPortal(
           <People

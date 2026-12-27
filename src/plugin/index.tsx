@@ -470,6 +470,7 @@ export {
   createDocTracker,
   createSaveExtension,
   SAVE_DELAY_MS,
+  useDocBlocks,
 } from './DocsView';
 export { NewDocDialog } from './NewDocDialog';
 export * from './store';

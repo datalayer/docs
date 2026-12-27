@@ -32,11 +32,13 @@ const fakeRoom = (
 ) => {
   const listeners = new Set<Listener>();
   let peers: any[] = [];
+  let local: any = null;
   return {
     whenSynced: async () => undefined,
     on: () => () => undefined,
     presence: {
       getUser: () => user,
+      local: () => local,
       peers: () => peers,
       subscribe: (listener: Listener) => {
         listeners.add(listener);
@@ -45,6 +47,12 @@ const fakeRoom = (
     },
     setPeers(next: any[]) {
       peers = next;
+      listeners.forEach(listener => listener());
+    },
+    /** The local person moved: presence tells it, with a new list as the real one does. */
+    setLocal(next: any) {
+      local = next;
+      peers = [...peers];
       listeners.forEach(listener => listener());
     },
   };
@@ -60,6 +68,8 @@ const sync = {
     error: null as any,
   },
   plugin: [] as any[],
+  /** What each binding read as its collaboration context. */
+  bound: [] as any[],
 };
 
 jest.mock('@datalayer/loro-sync/react', () => {
@@ -99,13 +109,19 @@ jest.mock('@datalayer/loro-sync/react', () => {
       react.useSyncExternalStore(room.presence.subscribe, room.presence.peers),
   };
 });
-jest.mock('@datalayer/loro-sync/lexical', () => ({
-  __esModule: true,
-  LoroCollaborationPlugin: (props: any) => {
-    sync.plugin.push(props);
-    return null;
-  },
-}));
+jest.mock('@datalayer/loro-sync/lexical', () => {
+  const react = jest.requireActual('react');
+  const CollaborationContext = react.createContext({ shared: true });
+  return {
+    __esModule: true,
+    CollaborationContext,
+    LoroCollaborationPlugin: (props: any) => {
+      sync.plugin.push(props);
+      sync.bound.push(react.useContext(CollaborationContext));
+      return null;
+    },
+  };
+});
 jest.mock('@datalayer/primer-addons', () => {
   const react = jest.requireActual('react');
   return {
@@ -137,6 +153,8 @@ jest.mock('@primer/react', () => {
 
 import { EditorCollaboration } from '../EditorCollaboration';
 import { collaborationKey } from '../room';
+import { CollaborationSelfContext } from '../state';
+import { splitViewUser } from '../splitViewState';
 
 let host: HTMLDivElement;
 let header: HTMLDivElement;
@@ -159,6 +177,7 @@ beforeEach(() => {
     error: null,
   };
   sync.plugin = [];
+  sync.bound = [];
 });
 
 afterEach(() => {
@@ -307,5 +326,69 @@ describe('a room that stopped for good', () => {
     };
     show(options());
     expect(last().error).toBeUndefined();
+  });
+});
+
+describe('in a split view', () => {
+  const list = () =>
+    Array.from(header.querySelectorAll('li')).map(item => [
+      item.textContent,
+      item.getAttribute('data-color'),
+      item.getAttribute('title'),
+    ]);
+  const showSplit = (collaboration: any, split: boolean) =>
+    act(() =>
+      root.render(
+        <CollaborationSelfContext.Provider value={split}>
+          <EditorCollaboration
+            collaboration={collaboration}
+            header={header}
+            onState={onState}
+          />
+        </CollaborationSelfContext.Provider>,
+      ),
+    );
+
+  it('lists the local person first, then the other connection: two of one identity', () => {
+    const room = fakeRoom(USER);
+    showSplit(room, true);
+    const second = splitViewUser(USER);
+    act(() =>
+      room.setPeers([
+        { ...second, focused: false, selection: { anchor: 'a', focus: 'b' } },
+      ]),
+    );
+    expect(list()).toEqual([
+      ['Ada Lovelace', '#8250df', null],
+      ['Ada Lovelace', '#8250df', 'Has a selection in the document'],
+    ]);
+    // The local person's own place follows presence.
+    act(() =>
+      room.setLocal({ focused: true, selection: { anchor: 'a', focus: 'a' } }),
+    );
+    expect(list()[0]).toEqual([
+      'Ada Lovelace',
+      '#8250df',
+      'Has a caret in the document',
+    ]);
+  });
+
+  it('lists the others only once the view is no longer split', () => {
+    const room = fakeRoom(USER);
+    showSplit(room, true);
+    expect(list()).toHaveLength(1);
+    showSplit(room, false);
+    expect(list()).toEqual([]);
+  });
+
+  it('keeps what the binding writes of its room to its own editor', () => {
+    showSplit(fakeRoom(USER), true);
+    const context = sync.bound[sync.bound.length - 1];
+    // Not the context every editor of the page would share.
+    expect(context.shared).toBeUndefined();
+    expect(context).toMatchObject({ isCollabActive: false, room: null });
+    // The same object on every render: the binding is not made again.
+    showSplit(sync.plugin[0].room, true);
+    expect(new Set(sync.bound).size).toBe(1);
   });
 });

@@ -64,7 +64,7 @@ import {
 import { AutoFocusExtension, ClearEditorExtension } from '@lexical/extension';
 import { HistoryExtension } from '@lexical/history';
 import { PlainTextExtension } from '@lexical/plain-text';
-import { useCollaborationContext } from '@datalayer/lexical-loro';
+import { useCollaborationContext } from '@datalayer/loro-sync';
 import { LexicalExtensionComposer } from '@lexical/react/LexicalExtensionComposer';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';

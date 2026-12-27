@@ -27,7 +27,7 @@ import { AutoFocusExtension } from '@lexical/extension';
 import {
   createWebsocketProvider,
   LoroCollaborationPlugin,
-} from '@datalayer/lexical-loro';
+} from '@datalayer/loro-sync';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { LexicalExtensionComposer } from '@lexical/react/LexicalExtensionComposer';
 import { useExtensionComponent } from '@lexical/react/useExtensionComponent';

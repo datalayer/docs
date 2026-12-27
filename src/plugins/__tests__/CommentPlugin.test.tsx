@@ -30,7 +30,7 @@ jest.mock('@datalayer/jupyter-react', () => ({ __esModule: true }));
 // Nor is the Loro room: its CRDT ships as browser ESM over WebAssembly. The
 // plug-in asks the collaboration context only for the name a comment is
 // written under.
-jest.mock('@datalayer/lexical-loro', () => ({
+jest.mock('@datalayer/loro-sync', () => ({
   __esModule: true,
   useCollaborationContext: () => ({ name: 'Ada Lovelace' }),
 }));

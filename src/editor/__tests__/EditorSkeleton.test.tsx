@@ -27,7 +27,7 @@ const nullComponent = () => null;
  * callback, so the test — not a websocket — says when the document arrived.
  */
 const room: { onInitialization?: (isInitialized: boolean) => void } = {};
-jest.mock('@datalayer/lexical-loro', () => ({
+jest.mock('@datalayer/loro-sync', () => ({
   createWebsocketProvider: jest.fn(),
   LoroCollaborationPlugin: (props: any) => {
     room.onInitialization = props.onInitialization;

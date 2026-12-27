@@ -29,7 +29,7 @@ const DEFAULT_ROOM_ID = 'jupyter-lexical-collab-room-1';
 
 /**
  * Where the two panes meet by default: the Loro server `make start` brings up
- * beside Vite (`scripts/loroServer.mjs`, the `lexical-loro` Python package).
+ * beside Vite (`scripts/loroServer.mjs`, the `loro-sync` Python package).
  *
  * Not the Datalayer spacer. A spacer room is a *document* — the product's own
  * editor passes the uid of a document the person may open — so an invented

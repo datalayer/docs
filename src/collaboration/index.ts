@@ -7,3 +7,4 @@
 export * from './room';
 export * from './state';
 export * from './localServer';
+export * from './spaceRooms';

@@ -88,9 +88,11 @@ export const DocList = (): JSX.Element => {
                     {doc.title}
                     <ActionList.Description variant="block">
                       {doc.space
-                        ? doc.space.saves
-                          ? `Saved to ${doc.space.name}`
-                          : 'A copy from your space'
+                        ? doc.space.room
+                          ? `Edited in its room, kept by ${doc.space.name}`
+                          : doc.space.saves
+                            ? `Saved to ${doc.space.name}`
+                            : 'A copy from your space'
                         : id}
                     </ActionList.Description>
                   </ActionList.Item>

@@ -126,4 +126,52 @@ describe('the tracker', () => {
     const content = tracker.content() as DocContent;
     expect(content.root.children).toHaveLength(3);
   });
+
+  it('replaces what the editor holds as one edit of its own, once it is drawn', () => {
+    const { editor, tracker } = build(false);
+    const next = {
+      root: {
+        type: 'root',
+        children: [paragraph('alpha'), paragraph('beta')],
+        direction: 'ltr',
+        format: '',
+        indent: 0,
+        version: 1,
+      },
+    } as unknown as DocContent;
+    // Not drawn (a room that has not sent its document yet): refused.
+    expect(() => tracker.replace(next)).toThrow(/not on screen yet/);
+    const page = document.createElement('div');
+    page.contentEditable = 'true';
+    document.body.appendChild(page);
+    editor.setRootElement(page);
+    const updates: number[] = [];
+    const stop = editor.registerUpdateListener(({ dirtyElements }) => {
+      updates.push(dirtyElements.size);
+    });
+    tracker.replace(next);
+    // One update with dirty nodes: what a room's binding hears as typing.
+    expect(updates.filter(size => size > 0)).toHaveLength(1);
+    expect(
+      editor.getEditorState().read(() => $getRoot().getTextContent()),
+    ).toBe('alpha\n\nbeta');
+    // A block the editor does not know leaves the document as it was.
+    expect(() =>
+      tracker.replace({
+        root: {
+          ...next.root,
+          children: [{ type: 'no-such-block', version: 1 }],
+        },
+      } as unknown as DocContent),
+    ).toThrow();
+    expect(
+      editor.getEditorState().read(() => $getRoot().getTextContent()),
+    ).toBe('alpha\n\nbeta');
+    // View only: refused.
+    editor.setEditable(false);
+    expect(() => tracker.replace(next)).toThrow(/view only/);
+    stop();
+    editor.setRootElement(null);
+    page.remove();
+  });
 });

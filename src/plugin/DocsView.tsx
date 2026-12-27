@@ -12,7 +12,12 @@
  * A document that is a room (the plugin was given a collaboration, and the
  * backend keeps the document) is edited with whoever else has it open: its
  * door is asked once when it opens, the editor is bound to the room, and
- * the room's server keeps it: nothing is saved from here.
+ * the room's server keeps it: nothing is saved from here. So is a document
+ * of a space in its room on the space's service (the plugin was given the
+ * spaces' rooms): a door that refuses, or a room that cannot be joined, is
+ * said in place of the editor, and the document is not edited as a copy
+ * behind the room's back. Somebody who may only view it reads it: the
+ * editor takes no input, and its header says "View only".
  *
  * An example opened as itself is read-only: its editor is not editable, it
  * saves nothing, and its header offers to make a copy of it instead.
@@ -58,7 +63,7 @@ import {
   createSaveExtension,
 } from '../editor/hostExtensions';
 import { setOpenDocEditor } from './openEditor';
-import { useDocRoom } from './useDocRoom';
+import { useDocRoom, useDocRoomSource } from './useDocRoom';
 import {
   DocActions,
   DocBlocks,
@@ -70,6 +75,7 @@ import {
   docId,
   isExampleDoc,
   isRoomDoc,
+  isSpaceRoomDoc,
   mirrorDoc,
   replaceDoc,
   useDocsState,
@@ -181,7 +187,7 @@ export const useDocBlocks = (): readonly DocBlock[] => {
 
 export const DocsView = (): JSX.Element | null => {
   const open = useOpenDoc();
-  const { browserKernel, collaboration } = useDocsState();
+  const { browserKernel } = useDocsState();
   const id = open ? docId(open) : undefined;
   const revision = open?.revision ?? 0;
   const platform = useReactorPlatform();
@@ -190,6 +196,9 @@ export const DocsView = (): JSX.Element | null => {
   const example = open ? isExampleDoc(open) : false;
   // A room: edited with others, and kept by the room's server.
   const shared = open ? isRoomDoc(open) : false;
+  // A room of a space: it takes no whole file, a command replaces the
+  // document through this editor.
+  const spaceRoom = open ? isSpaceRoomDoc(open) : false;
   const tracker = useMemo(() => createDocTracker(), [id, revision]);
   // The state the editor starts from is read once per document: a save
   // rewrites the catalog's copy, and the editor must not be rebuilt for it.
@@ -214,7 +223,14 @@ export const DocsView = (): JSX.Element | null => {
   }
   // The room of the open document, from its door: asked once per document
   // opened, never on a render.
-  const roomNow = useDocRoom(shared ? collaboration : undefined, id, key);
+  const roomSource = useDocRoomSource(
+    shared ? open : undefined,
+    key,
+    undefined,
+    true,
+  );
+  const roomNow = useDocRoom(roomSource.source, id, key, roomSource.room ?? id);
+  const roomError = roomSource.error ?? roomNow?.error;
   const extensions = useMemo<AnyLexicalExtensionArgument[]>(
     () =>
       !id
@@ -246,9 +262,10 @@ export const DocsView = (): JSX.Element | null => {
             id,
             content: tracker.content,
             block: tracker.block,
+            ...(spaceRoom ? { replace: tracker.replace } : {}),
           })
         : undefined,
-    [id, tracker],
+    [id, tracker, spaceRoom],
   );
   // A rebuilt editor drops the save that was waiting: what it held is saved.
   const saved = useRef(blocks);
@@ -417,9 +434,9 @@ export const DocsView = (): JSX.Element | null => {
               blocks={blocks}
               lite={browserKernel}
             />
-          ) : roomNow?.error ? (
+          ) : roomError ? (
             // Refused at the door: said, and not edited alone behind the room's back.
-            <Flash variant="danger">{roomNow.error}</Flash>
+            <Flash variant="danger">{roomError}</Flash>
           ) : roomNow?.options ? (
             <Editor
               id={id}

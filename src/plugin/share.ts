@@ -24,7 +24,12 @@
 import { contribution, definePlugin } from '@datalayer/reactor';
 import type { DocLinkAccess } from '../collaboration/localServer';
 import { DocActions, type DocActionResult } from './points';
-import { docById, getDocsState, isRoomDoc, type DocEntry } from './store';
+import {
+  docById,
+  getDocsState,
+  isBackendRoomDoc,
+  type DocEntry,
+} from './store';
 
 /** The name of the plugin of the open document's Share button. */
 export const DOCS_SHARE_PLUGIN_NAME = '@datalayer/docs/share';
@@ -36,7 +41,7 @@ export const DOCS_SHARE_COMMANDS = {
 } as const;
 
 const canShare = (entry: DocEntry | undefined): boolean =>
-  !!entry && isRoomDoc(entry) && !!getDocsState().collaboration?.links;
+  !!entry && isBackendRoomDoc(entry) && !!getDocsState().collaboration?.links;
 
 const opened = (): { id: string; entry: DocEntry } => {
   const id = getDocsState().selected;

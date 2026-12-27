@@ -161,9 +161,24 @@ export const doorRoomOptions = async (
 };
 
 /**
+ * A door that answered an error: what it said, and its HTTP status, for a
+ * host that words each refusal itself (not shared, signed out, gone).
+ */
+export class DocRoomRefusal extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'DocRoomRefusal';
+    this.status = status;
+  }
+}
+
+/**
  * A door over HTTP: `GET <url>` answers `{endpoint, kind, token, access}`.
  * `init` carries what the server asks of the caller (an `Authorization`
  * header in the cloud; nothing, or a link's token, on a local server).
+ * An error status rejects with a {@link DocRoomRefusal}.
  */
 export const fetchDocRoomDoor = async (
   url: string,
@@ -176,12 +191,17 @@ export const fetchDocRoomDoor = async (
   if (!response.ok) {
     let detail = '';
     try {
-      detail = String((await response.json()).detail ?? '');
+      const said = (await response.json()) as {
+        detail?: unknown;
+        message?: unknown;
+      };
+      detail = String(said.detail ?? said.message ?? '');
     } catch {
       // No sentence came with the refusal.
     }
-    throw new Error(
+    throw new DocRoomRefusal(
       detail || `The document's room was refused (${response.status}).`,
+      response.status,
     );
   }
   return readDocRoomDoor(await response.json(), url);

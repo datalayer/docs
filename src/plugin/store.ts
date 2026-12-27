@@ -18,7 +18,9 @@
  * also where new and changed documents are saved: the `/documents` API of
  * `datalayer docs server`, or of any Reactor host with `datalayer_docs`).
  * A document of the reader's spaces, opened here (`openSpaceDoc`), joins the
- * catalog too, and its changes are written back to its space instead.
+ * catalog too: edited in its room on the space's service when the plugin was
+ * given the spaces' rooms (`configureDocsSpaces`), its changes written back
+ * to its space otherwise.
  *
  * A new document starts from the starter (`starterContent`) or as a copy of
  * one of the examples (`DOC_EXAMPLES`). An example opened as itself
@@ -27,7 +29,10 @@
  *
  * With a collaboration (`configureDocsCollaboration`), a document of the
  * backend is a room: its editor is bound to the room, which keeps it; the
- * catalog's copy follows the editor (`mirrorDoc`) and saves nothing.
+ * catalog's copy follows the editor (`mirrorDoc`) and saves nothing. So is a
+ * document of a space in its room: the room is what the document is, nothing
+ * is written to the space from here, and a command that replaces it whole
+ * does so through its editor, as somebody typing would.
  *
  * @module plugin/store
  */
@@ -35,6 +40,9 @@
 import { useSyncExternalStore } from 'react';
 import type { OpenArtifactRequest } from '@datalayer/reactor';
 import type { DocsCollaboration } from '../collaboration/localServer';
+import type { DocRoomDoor } from '../collaboration/room';
+import type { SpaceDocsCollaboration } from '../collaboration/spaceRooms';
+import { getOpenDocEditor } from './openEditor';
 import starterDocument from './starterDocument.json';
 import exampleDocuments from './exampleDocuments.json';
 
@@ -75,8 +83,19 @@ export type SpaceOrigin = {
   name: string;
   /** The document's id in the space. */
   artifact: string;
-  /** Whether a change is written back to the space; else the document here is a copy. */
+  /**
+   * Whether a change is written back to the space; else the document here is
+   * a copy, or (`room`) kept by its room.
+   */
   saves: boolean;
+  /** The document is edited in its room on the space's service, which keeps it. */
+  room?: boolean;
+  /**
+   * In a room: whether the catalog's copy is the document (read from the
+   * space when it opened, or sent by the room since). Until then the copy
+   * is empty, and is not read as the document.
+   */
+  arrived?: boolean;
 };
 
 export type DocsState = {
@@ -92,6 +111,8 @@ export type DocsState = {
   browserKernel: boolean;
   /** What makes the backend's documents rooms, edited with others; none: each is edited alone. */
   collaboration?: DocsCollaboration;
+  /** What makes the documents of a space rooms; none: each is a copy, saved back when it can be. */
+  spaces?: SpaceDocsCollaboration;
   /** The last thing the backend said that went wrong, for the list to show. */
   error?: string;
 };
@@ -186,15 +207,32 @@ export const configureDocsCollaboration = (
   collaboration: DocsCollaboration | undefined,
 ): void => set({ collaboration });
 
+export const configureDocsSpaces = (
+  spaces: SpaceDocsCollaboration | undefined,
+): void => set({ spaces });
+
 /**
- * Whether a document is a room: one the backend keeps, when the plugin was
- * given a collaboration. A document of a space, an example, a host's or a
- * contribution's is edited alone.
+ * Whether a document is a room of the backend: one the backend keeps, when
+ * the plugin was given a collaboration.
  */
-export const isRoomDoc = (entry: Pick<DocEntry, 'source'>): boolean =>
+export const isBackendRoomDoc = (entry: Pick<DocEntry, 'source'>): boolean =>
   !!state.collaboration &&
   !!state.backendUrl &&
   (entry.source === 'backend' || entry.source === 'session');
+
+/** Whether a document is one of a space, edited in its room on the space's service. */
+export const isSpaceRoomDoc = (
+  entry: Pick<DocEntry, 'source' | 'space'>,
+): boolean => entry.source === 'space' && entry.space?.room === true;
+
+/**
+ * Whether a document is a room: one the backend keeps, when the plugin was
+ * given a collaboration, or one of a space in its room. An example, a
+ * host's or a contribution's is edited alone; so is a document of a space
+ * the plugin was given no rooms for.
+ */
+export const isRoomDoc = (entry: Pick<DocEntry, 'source' | 'space'>): boolean =>
+  isBackendRoomDoc(entry) || isSpaceRoomDoc(entry);
 
 /**
  * Keep the catalog's copy of a room's document in step with its editor:
@@ -206,8 +244,29 @@ export const mirrorDoc = (id: string, content: DocContent): void => {
   if (!current || !isDocContent(content)) {
     return;
   }
-  catalog.set(id, { ...current, content });
+  catalog.set(id, {
+    ...current,
+    content,
+    // What the room sent is the document, whatever was read before it.
+    ...(current.space?.room
+      ? { space: { ...current.space, arrived: true } }
+      : {}),
+  });
   refreshEntries();
+};
+
+/**
+ * What a document holds, for a command that reads it. A document of a space
+ * whose room has not sent it yet, and that could not be read from the space
+ * either, is not read as the empty copy the catalog holds meanwhile.
+ */
+export const readableContent = (entry: DocEntry): DocContent => {
+  if (isSpaceRoomDoc(entry) && !entry.space?.arrived) {
+    throw new Error(
+      `${docId(entry)} is still arriving from its room: read it again in a moment.`,
+    );
+  }
+  return entry.content;
 };
 
 /** The documents whose room is view only, by id: read here, not written. */
@@ -247,6 +306,8 @@ export const configureDocsBackend = (backendUrl: string | undefined): void =>
 export const resetDocsState = (): void => {
   state = INITIAL;
   viewOnly = new Set();
+  spaceWriters.clear();
+  spaceDoors.clear();
   catalog = new Map();
   entries = [];
   emit();
@@ -565,6 +626,9 @@ const writeDoc = async (
   if (from && from.revision !== revision) {
     return current;
   }
+  if (isSpaceRoomDoc(current)) {
+    return writeRoomDoc(id, current, patch.content);
+  }
   const { revision: _revision, ...kept } = current;
   const document: DocEntry = {
     ...kept,
@@ -596,6 +660,35 @@ const writeDoc = async (
 };
 
 /**
+ * Replace a document of a space that is in its room: through its editor on
+ * screen, which the room hears as it hears somebody typing. Nothing is
+ * written to the space behind the room's back, where a whole file would be
+ * overwritten by the room's next save, or overwrite the room. Its title is
+ * the space's: not changed from here.
+ */
+const writeRoomDoc = (
+  id: string,
+  current: DocEntry,
+  content: DocContent,
+): DocEntry => {
+  const editor = getOpenDocEditor(id);
+  if (!editor?.replace) {
+    throw new Error(
+      `${id} is edited in its room: open it here to change it, it is replaced through its editor.`,
+    );
+  }
+  editor.replace(content);
+  const next: DocEntry = {
+    ...current,
+    content,
+    space: current.space && { ...current.space, arrived: true },
+  };
+  catalog.set(id, next);
+  refreshEntries();
+  return next;
+};
+
+/**
  * Remove a document, from the backend too; false when there was none. A
  * document of a space leaves this list only: the space keeps it; so does an
  * example.
@@ -608,6 +701,7 @@ export const removeDoc = async (id: string): Promise<boolean> => {
   refuseViewOnly(id);
   if (current.source === 'space') {
     spaceWriters.delete(id);
+    spaceDoors.delete(id);
   } else if (!isExampleDoc(current)) {
     await request(`/documents/${id}`, { method: 'DELETE' });
   }
@@ -621,41 +715,104 @@ export const SPACE_COLLECTION = 'space';
 const spaceWriters = new Map<string, (content: DocContent) => Promise<void>>();
 
 /**
+ * What the door of each room document of a space answered when it opened,
+ * by id: handed once to the first connection of its editor, so opening asks
+ * the door once.
+ */
+const spaceDoors = new Map<string, DocRoomDoor>();
+
+/**
+ * The door's answer kept from when a document of a space opened, taken:
+ * the next connection asks the door itself.
+ */
+export const takeSpaceDocDoor = (id: string): DocRoomDoor | undefined => {
+  const door = spaceDoors.get(id);
+  spaceDoors.delete(id);
+  return door;
+};
+
+/** A document with nothing in it: what the catalog holds of a room that has not sent its own yet. */
+const emptyContent = (): DocContent => ({
+  root: {
+    type: 'root',
+    children: [],
+    direction: null,
+    format: '',
+    indent: 0,
+    version: 1,
+  },
+});
+
+/**
  * Open a document of the reader's spaces, as the reactor's `ArtifactOpeners`
- * hands it: read its editor state, add it to the catalog (source `space`),
- * open it. Every later save writes it back through the request's `write`; a
- * request without one opens a copy, and the list says so.
+ * hands it: add it to the catalog (source `space`), open it.
  *
- * Rejects with a sentence when the content is not a Lexical editor state.
+ * With the rooms of its source (`configureDocsSpaces`), it is edited in its
+ * room: the door is asked here, once, beside the read of the document, and
+ * a door that refuses (not shared, signed out, gone) rejects with what it
+ * said: nothing is opened as a copy instead. The room is what the document
+ * is from then on: nothing is written to the space from here. The read is
+ * the catalog's copy until the room sends its own; somebody who may view
+ * the room but not read the document through the space starts with none.
+ *
+ * Without rooms, its editor state is read, and every later save writes it
+ * back through the request's `write`; a request without one opens a copy,
+ * and the list says so. Rejects with a sentence when the content is not a
+ * Lexical editor state.
  */
 export const openSpaceDoc = async (
   request: OpenArtifactRequest,
 ): Promise<DocEntry> => {
-  const content = await request.content.read();
-  if (!isDocContent(content)) {
-    throw new Error(
-      'This document is not a Lexical editor state, so it does not open here.',
-    );
-  }
-  const write = request.content.write;
-  const entry: DocEntry = {
+  const base = {
     collection: SPACE_COLLECTION,
     slug: slugify(request.id),
     title: request.name?.trim() || 'Untitled document',
-    content,
-    source: 'space',
-    space: {
-      id: request.location?.id ?? '',
-      name: request.location?.name ?? request.location?.handle ?? 'Your space',
-      artifact: request.id,
-      saves: Boolean(write),
-    },
+    source: 'space' as const,
   };
-  const id = docId(entry);
-  if (write) {
-    spaceWriters.set(id, next => write(next));
-  } else {
+  const origin = {
+    id: request.location?.id ?? '',
+    name: request.location?.name ?? request.location?.handle ?? 'Your space',
+    artifact: request.id,
+  };
+  const id = docId(base);
+  const { spaces } = state;
+  let entry: DocEntry;
+  if (spaces && spaces.source === request.source) {
+    // The door decides; the read only fills the catalog until the room does.
+    const [door, read] = await Promise.all([
+      spaces.door(request.id),
+      request.content.read().then(
+        content => (isDocContent(content) ? content : undefined),
+        () => undefined,
+      ),
+    ]);
+    entry = {
+      ...base,
+      content: read ?? emptyContent(),
+      space: { ...origin, saves: false, room: true, arrived: Boolean(read) },
+    };
     spaceWriters.delete(id);
+    spaceDoors.set(id, door);
+    setDocViewOnly(id, door.access === 'view');
+  } else {
+    const content = await request.content.read();
+    if (!isDocContent(content)) {
+      throw new Error(
+        'This document is not a Lexical editor state, so it does not open here.',
+      );
+    }
+    const write = request.content.write;
+    entry = {
+      ...base,
+      content,
+      space: { ...origin, saves: Boolean(write) },
+    };
+    if (write) {
+      spaceWriters.set(id, next => write(next));
+    } else {
+      spaceWriters.delete(id);
+    }
+    spaceDoors.delete(id);
   }
   // Opened again, it starts from what the space holds now.
   const revision = (docById(id)?.revision ?? 0) + 1;

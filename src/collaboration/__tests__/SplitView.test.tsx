@@ -8,8 +8,8 @@
  */
 
 /**
- * The split view: offered to who is signed in while a document in a room is
- * open; its second connection the same person under an id of its own; the
+ * The split view: offered to who is signed in while a document in a room
+ * (the server's, or its space's: `spaceDocs.test.ts` opens one) is open; its second connection the same person under an id of its own; the
  * second side mounted while the view is split and only then, the first one
  * never made again.
  */

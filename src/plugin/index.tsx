@@ -27,8 +27,9 @@
  * backend lists them (`backendUrl`, which is also where they are saved).
  * And it opens the documents of the reader's spaces: it contributes an opener
  * for `document` artifacts to the reactor's `ArtifactOpeners` point, which
- * the spaces plugin hands an artifact to; every change is saved back to the
- * space.
+ * the spaces plugin hands an artifact to. Given the spaces' rooms (`spaces`),
+ * such a document is edited in its room, with whoever else has it open;
+ * without them every change is saved back to the space.
  *
  * @module plugin
  */
@@ -51,6 +52,7 @@ import { DocActions, DocBlocks, DocCatalog, ShellView } from './points';
 import { DocsToolbarPlugin } from './toolbar';
 import { DocsSharePlugin } from './share';
 import type { DocsCollaboration } from '../collaboration/localServer';
+import type { SpaceDocsCollaboration } from '../collaboration/spaceRooms';
 import { DOCS_COMMANDS, DOCS_DATA_COMMANDS } from './commands';
 import { DOCS_AGENT_TOOLS } from './agentTools';
 import {
@@ -61,6 +63,7 @@ import {
   configureDocsBackend,
   configureDocsCollaboration,
   configureDocsKernel,
+  configureDocsSpaces,
   docById,
   docId,
   getDocsState,
@@ -70,6 +73,7 @@ import {
   openDoc,
   openSpaceDoc,
   plainText,
+  readableContent,
   removeDoc,
   replaceDoc,
   type DocContent,
@@ -78,7 +82,7 @@ import {
 
 export const DOCS_PLUGIN_NAME = '@datalayer/docs';
 
-/** What the docs plugin opens of a space: its documents, saved back as they change. */
+/** What the docs plugin opens of a space: its documents, in their room or saved back as they change. */
 export const DOCS_ARTIFACT_OPENER: ArtifactOpener = {
   types: ['document'],
   label: 'Open in Docs',
@@ -174,6 +178,13 @@ export type DocsPluginConfig = {
    * every document is edited alone and saved through the backend.
    */
   collaboration?: DocsCollaboration;
+  /**
+   * What makes the documents of a space rooms: the door of a document on the
+   * space's service and who is signed in (`datalayerDocsCollaboration` for
+   * the Datalayer spaces). With it a document of that source opens in its
+   * room or not at all; without it, it is a copy saved back to its space.
+   */
+  spaces?: SpaceDocsCollaboration;
   /** Whether to contribute a "Docs" view to the shell's selector. */
   shellView: boolean;
   /** Its place in the selector. */
@@ -202,6 +213,7 @@ export const DocsPlugin = definePlugin<
     backendUrl: undefined,
     browserKernel: false,
     collaboration: undefined,
+    spaces: undefined,
     shellView: true,
     shellViewOrder: 30,
     keybindings: {
@@ -307,10 +319,11 @@ export const DocsPlugin = definePlugin<
         category: 'Docs',
         execute: argument => {
           const entry = existingDoc(idOf(argument));
+          const content = readableContent(entry);
           return {
             ...docSummary(entry),
-            content: entry.content,
-            text: plainText(entry.content),
+            content,
+            text: plainText(content),
           };
         },
       }),
@@ -397,6 +410,7 @@ export const DocsPlugin = definePlugin<
     configureDocsBackend(config.backendUrl);
     configureDocsKernel(config.browserKernel);
     configureDocsCollaboration(config.collaboration);
+    configureDocsSpaces(config.spaces);
     void loadDocsFromBackend();
     return {
       components: [

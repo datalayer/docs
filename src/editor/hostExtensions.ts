@@ -15,15 +15,19 @@
 
 import {
   $getNearestNodeFromDOMNode,
+  $getRoot,
   $getSelection,
   $isNodeSelection,
   $isRangeSelection,
   $isRootNode,
+  $parseSerializedNode,
   CLICK_COMMAND,
   COMMAND_PRIORITY_LOW,
   defineExtension,
   type EditorState,
+  type LexicalEditor,
   type LexicalNode,
+  type SerializedLexicalNode,
 } from 'lexical';
 import { mergeRegister } from '@lexical/utils';
 import type { DocContent } from '../plugin/store';
@@ -90,10 +94,17 @@ const $topLevelIndex = (start: LexicalNode | null): number | undefined => {
 export const createDocTracker = () => {
   let latest: EditorState | undefined;
   let block: number | undefined;
+  let held: LexicalEditor | undefined;
   const extension = defineExtension({
     name: '@datalayer/docs/plugin/Tracker',
-    register: editor =>
-      mergeRegister(
+    register: editor => {
+      held = editor;
+      return mergeRegister(
+        () => {
+          if (held === editor) {
+            held = undefined;
+          }
+        },
         editor.registerUpdateListener(({ editorState }) => {
           latest = editorState;
           const at = editorState.read(() => {
@@ -124,12 +135,53 @@ export const createDocTracker = () => {
           },
           COMMAND_PRIORITY_LOW,
         ),
-      ),
+      );
+    },
   });
   return {
     extension,
     content: (): DocContent | undefined =>
       latest?.toJSON() as unknown as DocContent | undefined,
     block: (): number | undefined => block,
+    /**
+     * Replace what the editor holds with `content`, as one edit of its own:
+     * a room it is bound to hears it as it hears somebody typing. Refused,
+     * with a sentence, while the editor is not drawn (a room that has not
+     * sent its document yet), when it takes no input (view only), and for a
+     * block it does not know: nothing is changed then.
+     */
+    replace: (content: DocContent): void => {
+      const editor = held;
+      if (!editor || !editor.getRootElement()) {
+        throw new Error(
+          'The document is not on screen yet: it is replaced once its editor shows it.',
+        );
+      }
+      if (!editor.isEditable()) {
+        throw new Error('The document is open to view only: it is not replaced.');
+      }
+      const children = Array.isArray(content.root.children)
+        ? (content.root.children as SerializedLexicalNode[])
+        : [];
+      let failure: unknown;
+      editor.update(
+        () => {
+          try {
+            // Every block is made before the document is emptied: a block
+            // the editor does not know leaves the document as it was.
+            const nodes = children.map($parseSerializedNode);
+            const root = $getRoot();
+            root.clear();
+            root.append(...nodes);
+          } catch (error) {
+            failure = error;
+          }
+        },
+        { discrete: true },
+      );
+      if (failure) {
+        throw failure instanceof Error ? failure : new Error(String(failure));
+      }
+    },
   };
 };

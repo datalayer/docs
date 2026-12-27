@@ -23,6 +23,14 @@ export type OpenDocEditor = {
   content: () => DocContent | undefined;
   /** The top-level block last selected or clicked; none yet. */
   block: () => number | undefined;
+  /**
+   * Replace what it holds, as one edit of its own: given for a document
+   * kept by a room that takes no whole file (a document of a space), which
+   * hears the edit as it hears somebody typing. Throws, with a sentence,
+   * when the editor cannot take it (not drawn yet, view only, a block it
+   * does not know).
+   */
+  replace?: (content: DocContent) => void;
 };
 
 let current: OpenDocEditor | undefined;

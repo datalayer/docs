@@ -119,6 +119,9 @@ and switch on **Split view** in the header: the open document is shown
 beside itself, the second side on a connection of its own to the room.
 Each side lists two people, both you, and draws the other side's caret and
 selection; what is typed on one side reaches the other through the server.
+It is offered on a document the server keeps and on a document of one of
+your Datalayer spaces alike: there the two sides are two connections to the
+document's room on Datalayer (see below).
 
 Each document is a room of [`loro-sync`](https://github.com/datalayer/loro-sync),
 one websocket per open document. The routes have the shape of the Datalayer
@@ -398,7 +401,10 @@ const { room } = useRoom({ ...options, kind: 'document' });
 In the Reactor plugin, `docsShellPlugins({ backendUrl, collaboration })`
 makes the backend's documents rooms: `collaboration` is `{door(id), user,
 links?}`, and `localDocsCollaboration(backendUrl, syncUrl)` is the one of
-`datalayer docs server`.
+`datalayer docs server`. `spaces` makes the documents of a space rooms too:
+`{source, door(artifact), user()}`, and
+`datalayerDocsCollaboration({ spacerUrl, token, user })` is the one of the
+Datalayer spaces, asking the door above as the person signed in.
 
 The plugin opens the documents of the reader's Datalayer spaces: it
 contributes an opener for `document` artifacts to the reactor's
@@ -406,8 +412,29 @@ contributes an opener for `document` artifacts to the reactor's
 the [Datalayer Spaces plugin](https://datalayer.ai/agentspecs/ui/spaces) of `@datalayer/agent-runtimes`).
 `docs server` mounts the spaces plugin in its sidebar: once signed in to
 Datalayer, browse your spaces as a tree or a list and open a document; it is
-listed under the space's name, each change is written back to the space, and
-deleting it takes it off the list only.
+listed under the space's name, and deleting it takes it off the list only.
+
+A document of a space is edited **in its room on Datalayer**, the one the
+Datalayer editor joins: whoever else has it open, there or here, sees each
+change as it is typed, with carets and selections, and **Split view** shows
+it beside itself. The room is what the document is: Datalayer keeps it and
+writes the document's file from it, and nothing is saved back from this
+page, so a copy held here can never overwrite what somebody else typed.
+Opening asks the document's door once (`GET
+/api/spacer/v1/sync/document/{uid}`, as you), beside the read of the
+document, then joins the room.
+
+- If the document is shared with you **to view** only, it opens read-only,
+  on both sides of a split view, and its header says "View only".
+- If it is **not shared** with you, if your session has ended, or if the
+  room cannot be reached, the page says why and opens nothing: the document
+  is never edited as an unsynced copy instead.
+- A command that replaces the document whole (the agent's, or Import) does
+  so through the editor on screen, as one edit the room hears; the document
+  must be the one open.
+
+A host that gives the plugin no `spaces` keeps the former behaviour: the
+document is a copy, each change written back to the space.
 
 On the Python side, installing `datalayer_docs` beside a Reactor host
 publishes the `docs` extension (the `datalayer.reactor.extensions` entry

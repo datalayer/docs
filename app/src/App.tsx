@@ -14,8 +14,11 @@
  * chat that works on the documents through their own commands, once the person
  * signs in to Datalayer. The plugins manager, in the sidebar, switches it and
  * every other plugin off and on. Signed in, the spaces plugin lists their
- * spaces in the sidebar, and a document of one opens here; the agent lists
- * and opens them too, through the spaces plugin's tools.
+ * spaces in the sidebar, and a document of one opens here, in its room on
+ * Datalayer (`DATALAYER_DOC_ROOMS`): edited with whoever else has it open,
+ * there or in the Datalayer editor, and kept by the room, never as a copy
+ * saved back. The agent lists and opens them too, through the spaces
+ * plugin's tools.
  *
  * Three slots: `header` for the shell's view selector and the appearance
  * menu, `sidebar` for the list of documents, `main` for the open one. `root`
@@ -32,7 +35,8 @@
  * Signed in to Datalayer, the header offers "Split view" while a document
  * is open: the document beside itself, on a second connection to its room
  * (`SecondPane`), so one person sees what two collaborators see of each
- * other. Off, nothing of it is mounted.
+ * other. The room is the server's for a document it keeps, the space's for
+ * a document of a space. Off, nothing of it is mounted.
  */
 
 import {
@@ -83,6 +87,7 @@ import {
   useOpenDoc,
 } from '../../src/plugin';
 import { DOCS_AGENT } from './agent';
+import { DATALAYER_DOC_ROOMS } from './datalayerRooms';
 import { FrontPage } from './FrontPage';
 import { SecondPane } from './SecondPane';
 
@@ -147,6 +152,8 @@ const createReactor = (config: DocsHostConfig) =>
       backendUrl: BACKEND_URL,
       browserKernel: true,
       collaboration: config.collaboration,
+      // The documents of the reader's Datalayer spaces, each in its room.
+      spaces: DATALAYER_DOC_ROOMS,
     }),
     // The Datalayer design illustrations as components a deck block's
     // slides may name, offered by its Edit slide panel: fetched when a deck
@@ -159,8 +166,8 @@ const createReactor = (config: DocsHostConfig) =>
       mcpServer: config.mcpServer,
     }),
     // The reader's Datalayer spaces, under the list of documents: a tree or
-    // a list of what each holds, and a document of a space opened here —
-    // saved back to it — once they sign in (the same session as the agent's).
+    // a list of what each holds, and a document of a space opened here, in
+    // its room, once they sign in (the same session as the agent's).
     SpacesPlugin,
     PluginsManagerPlugin,
     CommandsPlugin,
@@ -198,7 +205,7 @@ export default function App({ config = {} }: { config?: DocsHostConfig }) {
   useAddressBar();
   // The split view: asked for with the header's toggle, and offered to who
   // is signed in to Datalayer (the session of the agent and the spaces)
-  // while the open document is in a room.
+  // while the open document is in a room: the server's, or its space's.
   const [splitWanted, setSplitWanted] = useState(false);
   const signedIn = useSyncExternalStore(
     datalayerSpaces.subscribe,
@@ -235,7 +242,7 @@ export default function App({ config = {} }: { config?: DocsHostConfig }) {
           offer={offer}
           checked={split}
           onChange={setSplitWanted}
-          unavailable="This document is in no room: only a document the server keeps is edited with others."
+          unavailable="This document is in no room: a document the server keeps, or one of your Datalayer spaces, is edited with others."
         />
         <HomeButton />
         <ReactorSlot slot="header" />

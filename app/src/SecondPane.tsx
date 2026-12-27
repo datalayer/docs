@@ -8,6 +8,9 @@
  * The second side of the split view: the open document once more, in an
  * editor of its own, on a connection of its own to the document's room.
  *
+ * The room is the local server's for a document it keeps, and the
+ * document's room on Datalayer for a document of a space.
+ *
  * Nothing is shared with the first side but the room's server: this side
  * asks the door for itself (its own token), joins the room for itself (its
  * own Loro document, websocket and presence) and is somebody else in it
@@ -23,13 +26,17 @@
  */
 
 import type { JSX } from 'react';
-import { Suspense, lazy, useMemo } from 'react';
+import { Suspense, lazy } from 'react';
 import { Flash, Spinner, Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import { splitViewUser } from '../../src/collaboration/splitViewState';
 import { LexicalProvider } from '../../src/context/LexicalContext';
-import { useDocBlocks, useDocsState } from '../../src/plugin';
-import { useDocRoom } from '../../src/plugin/useDocRoom';
+import { useDocBlocks, useDocsState, useOpenDoc } from '../../src/plugin';
+import {
+  useDocRoom,
+  useDocRoomSource,
+  type DocRoomState,
+} from '../../src/plugin/useDocRoom';
 
 const Editor = lazy(() => import('../../src/editor/Editor'));
 
@@ -41,16 +48,15 @@ export type SecondPaneProps = {
 };
 
 export function SecondPane({ id, editorKey }: SecondPaneProps): JSX.Element {
-  const { browserKernel, collaboration } = useDocsState();
-  // The same door, asked as the second connection.
-  const second = useMemo(
-    () =>
-      collaboration
-        ? { ...collaboration, user: splitViewUser(collaboration.user) }
-        : undefined,
-    [collaboration],
-  );
-  const room = useDocRoom(second, id, editorKey);
+  const { browserKernel } = useDocsState();
+  const open = useOpenDoc();
+  // The same door (the server's, or the space's for a document of a space),
+  // asked as the second connection.
+  const second = useDocRoomSource(open, editorKey, splitViewUser);
+  const asked = useDocRoom(second.source, id, editorKey, second.room ?? id);
+  const room: DocRoomState | undefined = second.error
+    ? { error: second.error }
+    : asked;
   // The nodes of the first editor's blocks: this one reads the same document.
   const blocks = useDocBlocks();
   return (

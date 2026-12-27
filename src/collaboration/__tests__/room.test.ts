@@ -13,6 +13,7 @@
 
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import {
+  DocRoomRefusal,
   collaborationKey,
   doorRoomOptions,
   fetchDocRoomDoor,
@@ -145,9 +146,11 @@ describe('a door', () => {
     expect(fetched.mock.calls[0][1]).toMatchObject({
       headers: { Accept: 'application/json', Authorization: 'Bearer abc' },
     });
-    await expect(
-      fetchDocRoomDoor('https://example.org/door/doc-9'),
-    ).rejects.toThrow('No document doc-9');
+    const refused = fetchDocRoomDoor('https://example.org/door/doc-9');
+    await expect(refused).rejects.toThrow('No document doc-9');
+    // With its status, for a host that words each refusal itself.
+    await expect(refused).rejects.toBeInstanceOf(DocRoomRefusal);
+    await expect(refused).rejects.toMatchObject({ status: 404 });
   });
 });
 

@@ -35,7 +35,9 @@ export const splitViewUser = (user: DocRoomUser): DocRoomUser => ({
  * What the page offers of the split view: no toggle (`hidden`: nobody is
  * signed in, or no document is open), a toggle that cannot be switched
  * (`unavailable`: the open document is in no room) or one that can
- * (`available`).
+ * (`available`). A room is the server's, for a document it keeps, or the
+ * document's own on its space's service, for a document of a space: both
+ * are offered alike.
  */
 export type SplitViewOffer = 'hidden' | 'unavailable' | 'available';
 
@@ -44,7 +46,7 @@ export const splitViewOffer = (page: {
   signedIn: boolean;
   /** A document is open. */
   open: boolean;
-  /** The open document is in a room. */
+  /** The open document is in a room: the server's, or its space's. */
   room: boolean;
 }): SplitViewOffer =>
   !page.signedIn || !page.open

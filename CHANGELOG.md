@@ -2,7 +2,7 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
-## Unreleased
+## 1.0.13
 
 ### Added
 

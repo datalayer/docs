@@ -89,6 +89,16 @@ body .editor-shell {
   resize: vertical;
 }
 
+/* The first line of a document does not touch the toolbar above it. */
+.editor-scroller > .editor > .editor-input,
+.editor-scroller > .editor > .ContentEditable__root {
+  padding-top: 28px;
+}
+
+.editor-scroller > .editor .editor-placeholder {
+  top: 28px;
+}
+
 .editor {
   flex: auto;
   position: relative;

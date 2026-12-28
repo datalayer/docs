@@ -12,8 +12,7 @@
  * the page that made it (`utils/videoRecording`), and **is lost when the page
  * reloads**. What the document keeps is the recording's id and whether one
  * was made, so that a block whose recording is gone can say so instead of
- * silently offering to record again. For a video that lasts, there is the
- * Loom block, which saves to the author's Loom account.
+ * silently offering to record again.
  *
  * @module nodes/VideoNode
  */

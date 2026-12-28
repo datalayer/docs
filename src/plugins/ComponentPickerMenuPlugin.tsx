@@ -36,7 +36,6 @@ import {
   DESIGN_SVG_BLOCK_TITLE,
   InsertDesignSvgDialog,
 } from '../components/InsertDesignSvgDialog';
-import { INSERT_LOOM_COMMAND } from '../extensions/LoomExtension';
 import { INSERT_SPREADSHEET_COMMAND } from '../extensions/SpreadsheetExtension';
 import { INSERT_VIDEO_COMMAND } from '../extensions/VideoExtension';
 import { INSERT_TABLE_WITH_DIALOG_COMMAND } from './TablePlugin';
@@ -68,7 +67,6 @@ import {
   QuoteIcon,
   TableIcon,
   TypographyIcon,
-  VideoIcon,
 } from '@primer/octicons-react';
 
 import useModal from '../hooks/useModal';
@@ -292,12 +290,6 @@ export const ComponentPickerMenuPlugin = ({
           'webcam',
         ],
         onSelect: () => editor.dispatchCommand(INSERT_VIDEO_COMMAND, undefined),
-      }),
-      // Recorded with Loom, saved to the author's Loom account.
-      new ComponentPickerOption('Loom Video', {
-        icon: <VideoIcon size={16} />,
-        keywords: ['loom', 'video', 'record', 'recording', 'screen'],
-        onSelect: () => editor.dispatchCommand(INSERT_LOOM_COMMAND, undefined),
       }),
       new ComponentPickerOption('Deck Slide', {
         icon: <FileMediaIcon size={16} />,

@@ -5,49 +5,22 @@
  */
 
 /**
- * The video, Loom, deck and spreadsheet blocks, in a document.
+ * The video, deck and spreadsheet blocks, in a document.
  *
- * Opens on a video block recording in the page, a Loom video, an empty Loom
- * block to record into, a deck of three slides and a small budget
- * spreadsheet. Type `/` for more: "Video", "Loom Video", "Deck Slide" and
+ * Opens on a video block recording in the page, a deck of three slides and a
+ * small budget spreadsheet. Type `/` for more: "Video", "Deck Slide" and
  * "Spreadsheet".
  *
  * The video block needs nothing: the browser records, and the page keeps the
- * file in memory until it reloads. Recording with Loom needs a Loom public
- * app id, read from the environment when the
- * dev server starts — this repository is public and keeps none:
- *
- * ```sh
- * echo 'LOOM_PUBLIC_APP_ID=…' >> .env.local   # git-ignored; or set it in the shell
- * npm run start:vite
- * ```
- *
- * and a React 18 for the recorder, once: `npm run install:react18`.
+ * file in memory until it reloads.
  *
  * @module examples/LexicalBlocks
  */
 
 import { Heading, Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
-import { configExtension } from 'lexical';
-import {
-  Editor,
-  LexicalPrimerThemeProvider,
-  LexicalProvider,
-  LoomExtension,
-} from '..';
+import { Editor, LexicalPrimerThemeProvider, LexicalProvider } from '..';
 import { useExampleThemeStore } from './themeStore';
-
-/** Given by the bundler from the environment; empty when it was not set. */
-const LOOM_PUBLIC_APP_ID = process.env.LOOM_PUBLIC_APP_ID || undefined;
-
-/*
- * Module-level, so the array is the same on every render: the editor is
- * rebuilt whenever its extensions change.
- */
-const EXTENSIONS = [
-  configExtension(LoomExtension, { publicAppId: LOOM_PUBLIC_APP_ID }),
-];
 
 const text = (value: string) => ({
   detail: 0,
@@ -74,7 +47,7 @@ const INITIAL_STATE = JSON.stringify({
   root: {
     children: [
       {
-        children: [text('Video, Loom, deck and spreadsheet blocks')],
+        children: [text('Video, deck and spreadsheet blocks')],
         direction: 'ltr',
         format: '',
         indent: 0,
@@ -83,7 +56,7 @@ const INITIAL_STATE = JSON.stringify({
         tag: 'h1',
       },
       paragraph(
-        'Type / and pick "Video", "Loom Video", "Deck Slide" or "Spreadsheet" to add more. Pasting a Loom address offers to embed it.',
+        'Type / and pick "Video", "Deck Slide" or "Spreadsheet" to add more.',
       ),
       paragraph(
         "A Video block: the browser records the screen or the camera, with no account. The video stays in this page's memory and is lost on reload.",
@@ -95,19 +68,6 @@ const INITIAL_STATE = JSON.stringify({
         recordingId: '',
         recorded: false,
       },
-      paragraph('A Loom Video: recorded with a Loom account, and saved there.'),
-      {
-        type: 'loom',
-        version: 1,
-        format: '',
-        url: 'https://www.loom.com/share/c2b5b05f548d4f1492d5c107f0c48dbc',
-        width: 1920,
-        height: 1440,
-      },
-      paragraph(
-        'An empty Loom Video block: record with your Loom account, or give the address of a Loom video.',
-      ),
-      { type: 'loom', version: 1, format: '', url: '' },
       paragraph(
         "A deck: click it, then the arrow keys move it; the tools button above it shows the deck's controls (thumbnails, present, draw, template, layout, edit slide…), and every change is kept in the document.",
       ),
@@ -188,21 +148,17 @@ export const LexicalBlocks = () => (
     <Box sx={{ p: 3, display: 'grid', gap: 2 }}>
       <Box>
         <Heading as="h2" sx={{ mb: 1 }}>
-          Video, Loom, Deck and Spreadsheet Blocks
+          Video, Deck and Spreadsheet Blocks
         </Heading>
         <Text as="p" sx={{ m: 0, color: 'var(--fgColor-muted)' }}>
-          Record a video in the page, or with your Loom account; draw a deck and
-          work on it with its controls; edit a spreadsheet in place.
-          {LOOM_PUBLIC_APP_ID
-            ? ''
-            : ' Loom recording is off: put LOOM_PUBLIC_APP_ID=… in packages/lexical/.env.local, or in the shell, and restart the dev server.'}
+          Record a video in the page; draw a deck and work on it with its
+          controls; edit a spreadsheet in place.
         </Text>
       </Box>
       <LexicalProvider>
         <Editor
           treeView
           initialEditorState={INITIAL_STATE}
-          extensions={EXTENSIONS}
           runtimeEnabled={false}
         />
       </LexicalProvider>

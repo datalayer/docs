@@ -105,7 +105,8 @@ type Props = {
   initialEditorState?: InitialEditorStateType;
   /**
    * More of the document, or the bundled parts configured: what only the
-   * host knows, such as `configExtension(LoomExtension, { publicAppId })`.
+   * host knows, such as
+   * `configExtension(MarkdownShortcutsExtension, { transformers })`.
    * Keep the array stable — the editor is rebuilt when it changes.
    */
   extensions?: AnyLexicalExtensionArgument[];

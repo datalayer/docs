@@ -35,7 +35,6 @@ export * from './JupyterLexicalExtension';
 export * from './LayoutExtension';
 export * from './LexicalStateExtension';
 export * from './ListMaxIndentLevelExtension';
-export * from './LoomExtension';
 export * from './MarkdownShortcutsExtension';
 export * from './SpreadsheetExtension';
 export * from './TableExtension';

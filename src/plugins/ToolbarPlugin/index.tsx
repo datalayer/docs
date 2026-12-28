@@ -29,7 +29,6 @@ import {
   DESIGN_SVG_BLOCK_TITLE,
   InsertDesignSvgDialog,
 } from '../../components/InsertDesignSvgDialog';
-import { INSERT_LOOM_COMMAND } from '../../extensions/LoomExtension';
 import { INSERT_SPREADSHEET_COMMAND } from '../../extensions/SpreadsheetExtension';
 import { INSERT_VIDEO_COMMAND } from '../../extensions/VideoExtension';
 import { INSERT_TABLE_WITH_DIALOG_COMMAND } from '../TablePlugin';
@@ -94,7 +93,6 @@ import {
   TableIcon,
   TriangleDownIcon,
   TypographyIcon,
-  VideoIcon,
   XIcon,
 } from '@primer/octicons-react';
 
@@ -1091,14 +1089,6 @@ export function ToolbarPlugin({
             onClick: () =>
               activeEditor.dispatchCommand(INSERT_VIDEO_COMMAND, undefined),
           },
-          // Recorded with the author's Loom account, and saved there.
-          {
-            key: 'loom',
-            label: 'Loom Video',
-            icon: VideoIcon,
-            onClick: () =>
-              activeEditor.dispatchCommand(INSERT_LOOM_COMMAND, undefined),
-          },
           {
             key: 'deck',
             label: 'Deck Slide',
@@ -1168,8 +1158,7 @@ export function ToolbarPlugin({
                 />
               )),
           },
-          // "Embed …", as in the / menu: "Loom Video" alone is the block
-          // that records one.
+          // "Embed …", as in the / menu.
           ...EmbedConfigs.map(embedConfig => ({
             key: `embed-${embedConfig.type}`,
             label: `Embed ${embedConfig.contentName}`,

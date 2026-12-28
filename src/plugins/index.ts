@@ -45,7 +45,6 @@ export { default as TableCellResizerPlugin } from './TableCellResizer';
 export * from './ToolbarPlugin';
 export * from './TreeViewPlugin';
 export * from './YouTubePlugin';
-export * from './LoomPlugin';
 export * from './VideoPlugin';
 export * from './DeckPlugin';
 export * from './DesignSvgPlugin';

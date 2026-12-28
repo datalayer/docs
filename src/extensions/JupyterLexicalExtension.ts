@@ -9,7 +9,7 @@
  *
  * Rich text, history, lists and check lists, links and automatic links,
  * hashtags, tables, horizontal rules, highlighted code blocks, markdown
- * shortcuts, images, equations, YouTube and Loom videos, videos recorded in
+ * shortcuts, images, equations, YouTube videos, videos recorded in
  * the page, collapsibles, drawings, decks,
  * comment anchors, Jupyter cells, executable inputs with their outputs,
  * columns, execution trees, the four PDF exports, the `/` picker, inline
@@ -69,7 +69,6 @@ import { JupyterInputOutputExtension } from './JupyterInputOutputExtension';
 import { LayoutExtension } from './LayoutExtension';
 import { LexicalStateExtension } from './LexicalStateExtension';
 import { ListMaxIndentLevelExtension } from './ListMaxIndentLevelExtension';
-import { LoomExtension } from './LoomExtension';
 import { MarkdownShortcutsExtension } from './MarkdownShortcutsExtension';
 import { PdfExportExtension } from './PdfExportExtension';
 import { SpreadsheetExtension } from './SpreadsheetExtension';
@@ -96,7 +95,6 @@ export const JupyterLexicalExtension = defineExtension({
     ImagesExtension,
     EquationsExtension,
     YouTubeExtension,
-    LoomExtension,
     VideoExtension,
     CollapsibleExtension,
     ExcalidrawExtension,

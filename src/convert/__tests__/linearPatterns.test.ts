@@ -22,7 +22,6 @@ import { parsePreamble } from '../latex/LatexImport';
 import { countPdfPages } from '../pdf/PdfWriter';
 import { pdfFilename } from '../pdf/raster';
 import { svgForTypst } from '../typst/LexicalToTypst';
-import { explainLoomFailure } from '../../utils/loom';
 
 const LONG = 50_000;
 
@@ -94,28 +93,5 @@ describe('svgForTypst', () => {
 
   it('is linear on repeated font-face openers', () => {
     quickly(() => svgForTypst('@font-face{'.repeat(LONG)));
-  });
-});
-
-describe('explainLoomFailure', () => {
-  it('recognises the React 19 render failure', () => {
-    expect(
-      explainLoomFailure(new TypeError('ReactDOM.render is not a function')),
-    ).toContain('React 18');
-    expect(
-      explainLoomFailure(new Error('x is not a function (in render)')),
-    ).toContain('React 18');
-  });
-
-  it('passes other errors through', () => {
-    expect(explainLoomFailure(new Error('network down'))).not.toContain(
-      'React 18',
-    );
-  });
-
-  it('is linear on repeated phrases', () => {
-    quickly(() =>
-      explainLoomFailure(new Error('is not a function'.repeat(LONG))),
-    );
   });
 });

@@ -12,8 +12,8 @@
  * shortcuts, images, equations, YouTube videos, videos recorded in
  * the page, collapsibles, drawings, decks,
  * comment anchors, Jupyter cells, executable inputs with their outputs,
- * columns, execution trees, the four PDF exports, the `/` picker, inline
- * completions and the
+ * columns, execution trees, a report's evidence and its lock, the four
+ * PDF exports, the `/` picker, inline completions and the
  * editor's place in the shared store.
  * A host depends on it from its root extension and adds what is its own —
  * the namespace, a theme, an initial state, whether to focus on mount:
@@ -71,6 +71,7 @@ import { LexicalStateExtension } from './LexicalStateExtension';
 import { ListMaxIndentLevelExtension } from './ListMaxIndentLevelExtension';
 import { MarkdownShortcutsExtension } from './MarkdownShortcutsExtension';
 import { PdfExportExtension } from './PdfExportExtension';
+import { ReportEvidenceExtension } from './ReportEvidenceExtension';
 import { SpreadsheetExtension } from './SpreadsheetExtension';
 import { TableExtension } from './TableExtension';
 import { VideoExtension } from './VideoExtension';
@@ -102,6 +103,7 @@ export const JupyterLexicalExtension = defineExtension({
     DesignSvgExtension,
     SpreadsheetExtension,
     ExecutionTreeExtension,
+    ReportEvidenceExtension,
     AutoEmbedExtension,
     CommentExtension,
     JupyterCellExtension,

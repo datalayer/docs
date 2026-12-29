@@ -36,6 +36,8 @@ export * from './LayoutExtension';
 export * from './LexicalStateExtension';
 export * from './ListMaxIndentLevelExtension';
 export * from './MarkdownShortcutsExtension';
+export * from './ReportEvidenceExtension';
+export * from './ReportEvidenceLock';
 export * from './SpreadsheetExtension';
 export * from './TableExtension';
 export * from './VideoExtension';

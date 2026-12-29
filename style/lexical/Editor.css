@@ -89,9 +89,9 @@ body .editor-shell {
   resize: vertical;
 }
 
-/* The first line of a document does not touch the toolbar above it. */
-.editor-scroller > .editor > .editor-input,
-.editor-scroller > .editor > .ContentEditable__root {
+/* The first line of a document does not touch the toolbar above it, whatever
+   class the host gives its editable area (none, as on datalayer.ai). */
+.editor-scroller > .editor > [contenteditable] {
   padding-top: 28px;
 }
 

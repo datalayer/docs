@@ -28,7 +28,10 @@ export type EditorCollaborationState = {
   readOnly: boolean;
   /** The local person, as the room's presence has them. */
   user?: DocRoomUser;
-  /** Why the room cannot be used, when it stopped for good. */
+  /**
+   * Why the room cannot be used, when it stopped for good: refused, or
+   * holding blocks this editor cannot read. Shown in place of the editor.
+   */
   error?: string;
 };
 

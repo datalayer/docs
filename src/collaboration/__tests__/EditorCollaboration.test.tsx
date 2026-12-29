@@ -327,6 +327,31 @@ describe('a room that stopped for good', () => {
     show(options());
     expect(last().error).toBeUndefined();
   });
+
+  it('tells the editor the document holds blocks it cannot read, by name', () => {
+    show(options());
+    const bound = sync.plugin[sync.plugin.length - 1];
+    expect(last().error).toBeUndefined();
+    act(() =>
+      bound.onError({
+        name: 'UnreadableDocumentError',
+        code: 'unreadable_document',
+        fatal: true,
+        types: ['excalidraw'],
+        message: 'This document holds blocks this editor cannot read: excalidraw.',
+      }),
+    );
+    expect(last().error).toBe(
+      'This document holds blocks this editor cannot read: excalidraw.',
+    );
+    expect(last().initialized).toBe(false);
+    // A stable callback: the binding is not made again on a render.
+    show(options());
+    expect(new Set(sync.plugin.map(props => props.onError)).size).toBe(1);
+    expect(last().error).toBe(
+      'This document holds blocks this editor cannot read: excalidraw.',
+    );
+  });
 });
 
 describe('in a split view', () => {

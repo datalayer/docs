@@ -30,6 +30,7 @@ import {
   CollaborationContext,
   LoroCollaborationPlugin,
   type CollaborationContextType,
+  type UnreadableDocumentError,
 } from '@datalayer/loro-sync/lexical';
 import {
   useCollaborators,
@@ -155,6 +156,20 @@ export function EditorCollaboration({
     (isInitialized: boolean) => setInitializedRoom(isInitialized ? room : null),
     [room],
   );
+  // The binding stopped: the room holds blocks this editor cannot read. Kept
+  // with its room, as the document is: another room is read again.
+  const [unreadable, setUnreadable] = useState<{
+    room: DocRoom;
+    error: UnreadableDocumentError;
+  } | null>(null);
+  const onError = useCallback(
+    (bindingError: UnreadableDocumentError) => {
+      if (room) {
+        setUnreadable({ room, error: bindingError });
+      }
+    },
+    [room],
+  );
 
   // What the binding writes of its room, kept by this editor: two editors
   // on one page (a split view) do not write over each other's.
@@ -170,9 +185,12 @@ export function EditorCollaboration({
   );
 
   const key = collaborationKey(collaboration);
-  const failure = error?.fatal
-    ? error.message || `The room refused this connection (${error.code}).`
-    : undefined;
+  const failure =
+    unreadable && unreadable.room === room
+      ? unreadable.error.message
+      : error?.fatal
+        ? error.message || `The room refused this connection (${error.code}).`
+        : undefined;
   const user = room?.presence.getUser();
   const userId = user?.id;
   const userName = user?.name;
@@ -210,6 +228,7 @@ export function EditorCollaboration({
           room={room}
           shouldBootstrap={false}
           onInitialization={onInitialization}
+          onError={onError}
         />
       </CollaborationContext.Provider>
       {header &&

@@ -147,7 +147,7 @@ describe('the bundle every host builds on', () => {
       ReportEvidenceExtension.name,
     );
     const nodes = ReportEvidenceExtension.nodes;
-    const types = (typeof nodes === 'function' ? nodes() : (nodes ?? [])).map(
+    const types = ((typeof nodes === 'function' ? nodes() : nodes) ?? []).map(
       node => (typeof node === 'function' ? node.getType() : null),
     );
     expect(types).toEqual(['report-evidence']);

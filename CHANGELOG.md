@@ -1,5 +1,7 @@
 # Changelog
 
+<!-- <START NEW CHANGELOG ENTRY> -->
+
 ## Next
 
 - The `documents` MCP toolset ships with this package (`datalayer_docs.toolset`,
@@ -9,8 +11,6 @@
   rooms at `/mcp?documents`, with `document_list`, for an agent outside the
   page; the Datalayer MCP server serves the same tools for a document of a
   space. Needs loro-sync 2.5.0 or later.
-
-<!-- <START NEW CHANGELOG ENTRY> -->
 
 ## 1.0.13
 

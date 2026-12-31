@@ -29,6 +29,8 @@ from typing import Any, Callable, Optional
 
 #: Where documents are kept when nothing says otherwise.
 DEFAULT_DOCS_DIR = Path("~/.datalayer/docs").expanduser()
+#: The environment variable that names the store's state directory.
+STATE_DIR_VARIABLE = "DATALAYER_DOCS_STATE_DIR"
 
 #: A document file's extension, in the store and anywhere else.
 SUFFIX = ".docs"
@@ -179,14 +181,24 @@ DocListener = Callable[[str, Optional[dict[str, Any]], Any], None]
 
 
 class DocStore:
-    """The directory of documents."""
+    """The directory of documents.
 
-    def __init__(self, directory: Path | str | None = None) -> None:
+    What is kept beside the documents (the rooms of open documents and the
+    links, under ``.sync``) is in the store's state directory:
+    ``state_directory``, else ``$DATALAYER_DOCS_STATE_DIR``, else the
+    directory of documents itself. A state directory elsewhere leaves a
+    folder of documents with its document files only.
+    """
+
+    def __init__(self, directory: Path | str | None = None, state_directory: Path | str | None = None) -> None:
         # The environment is the store's business, not each caller's: the
         # extension constructs a store with no arguments when a host discovers
         # it, and it must land in the same directory `--docs-dir` chose.
         chosen = directory or os.environ.get("DATALAYER_DOCS_DIR")
         self.directory = Path(chosen).expanduser() if chosen else DEFAULT_DOCS_DIR
+        state = state_directory or os.environ.get(STATE_DIR_VARIABLE)
+        #: Where the rooms and the links are kept.
+        self.state_directory = Path(state).expanduser() if state else self.directory
         self._listeners: list[DocListener] = []
 
     def subscribe(self, listener: DocListener) -> Callable[[], None]:

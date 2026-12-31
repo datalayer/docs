@@ -170,7 +170,11 @@ way:
 The room is written back to the document's `.docs` file a few seconds after
 a change and when the last tab leaves, so `docs text`, `docs show` and every
 other tool read what was typed. Its history (what lets a tab that lost the
-connection catch up) is kept in `<docs dir>/.sync`. A document replaced
+connection catch up) is kept in `<docs dir>/.sync`, with the links, unless
+a state directory is named: `docs server --state-dir <dir>`, or
+`DATALAYER_DOCS_STATE_DIR` for every command. With one, the folder of
+documents holds its `.docs` files and nothing else, which suits a folder
+under version control. A document replaced
 through the API, a command or an agent while it is open is replaced in the
 room, for every tab; a `.docs` file changed by another program while nobody
 has it open is read again at the next opening.

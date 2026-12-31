@@ -43,6 +43,7 @@ def create_app(
     *,
     with_ui: bool = True,
     docs_dir: str | os.PathLike[str] | None = None,
+    state_dir: str | os.PathLike[str] | None = None,
     ai_inference_url: str | None = None,
     sandbox: LocalCodeSandbox | None = None,
     files_root: str | os.PathLike[str] | None = None,
@@ -59,6 +60,10 @@ def create_app(
     (``$DATALAYER_AI_INFERENCE_URL`` when unset; Datalayer's own beyond that),
     answered at ``GET /config``.
 
+    ``state_dir`` is where the rooms of open documents and the links are kept
+    (``$DATALAYER_DOCS_STATE_DIR`` when unset, else the documents directory):
+    elsewhere, the folder of documents holds document files only.
+
     ``files_root`` is the folder the agent's MCP server works in
     (:mod:`datalayer_docs.mcp`, at ``/mcp``): ``server`` gives the folder it
     runs in, as it gives the code sandbox. Without it, no MCP server. With
@@ -72,7 +77,7 @@ def create_app(
     (``$DATALAYER_DOCS_USER`` when unset; the OS user beyond that).
     """
     platform = PluginPlatform(extension_group="datalayer.docs.extensions")
-    plugin = DocsPlugin(DocStore(docs_dir))
+    plugin = DocsPlugin(DocStore(docs_dir, state_dir))
     platform.register_plugin(DOCS_PLUGIN_MANIFEST, plugin)
     app = create_reactor_host(platform, title="Datalayer Docs", discover=False)
     sync = include_sync(app, plugin.store, user_name=user_name)

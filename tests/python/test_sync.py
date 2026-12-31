@@ -350,6 +350,30 @@ def test_the_rooms_directory_holds_no_document(tmp_path: Path) -> None:
     assert migrate_store(tmp_path) == []
 
 
+def test_a_state_directory_leaves_the_folder_with_its_document_files_only(tmp_path: Path, monkeypatch) -> None:
+    folder, state = tmp_path / "docs", tmp_path / "state"
+    DocStore(folder, state).put("t", "one", "One", _state("first"))
+    path = folder / "t" / "one.docs"
+    with TestClient(create_app(with_ui=False, docs_dir=folder, state_dir=state)) as client:
+        with client.websocket_connect(f"{ROOM}?token={_door(client)['token']}") as socket:
+            Peer(socket).sync().append("typed")
+        assert _until(lambda: _texts(json.loads(path.read_text())["content"]) == ["first", "typed"])
+        # A link is state too.
+        assert client.post(f"/sync/shares/document/{DOC}", json={"access": "view"}).status_code < 300
+    # The folder holds the document, and nothing its rooms or its links keep.
+    assert sorted(each.relative_to(folder).as_posix() for each in folder.rglob("*")) == ["t", "t/one.docs"]
+    assert (state / ".sync" / "document" / "t@one.loro").is_file()
+    assert (state / ".sync" / "shares.json").is_file()
+    # The environment names it to every command.
+    assert DocStore(folder).state_directory == folder
+    monkeypatch.setenv("DATALAYER_DOCS_STATE_DIR", str(state))
+    assert DocStore(folder).state_directory == state
+    made = CliRunner().invoke(cli, ["share", DOC, "--docs-dir", str(folder)])
+    assert made.exit_code == 0, made.output
+    assert len(DocShares(state).list(DOC)) == 2
+    assert sorted(each.relative_to(folder).as_posix() for each in folder.rglob("*")) == ["t", "t/one.docs"]
+
+
 def test_share_and_unshare_from_the_command_line(tmp_path: Path) -> None:
     DocStore(tmp_path).put("t", "one", "One", _state("first"))
     runner = CliRunner()

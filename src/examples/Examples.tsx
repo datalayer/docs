@@ -57,12 +57,6 @@ const EXAMPLES: Array<{ name: string; path: string; description: string }> = [
       'Record a video in the page; draw a deck and work on it with its controls; edit a spreadsheet in place.',
   },
   {
-    name: 'Marimo Cells',
-    path: 'LexicalMarimo',
-    description:
-      'Reactive cells in a document: running one runs the cells that read it.',
-  },
-  {
     name: 'PDF Export',
     path: 'LexicalPdf',
     description:

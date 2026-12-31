@@ -151,7 +151,10 @@ export type JupyterInputOutputProps = {
   code: string;
   outputs?: IOutput[];
   loading?: string;
-  /** `marimo` for a reactive cell; unset means the kernel's own variant. */
+  /**
+   * Handed to jupyter-react as it is: `jupyter`, or a variant the
+   * application registered there. Unset means the kernel's own variant.
+   */
   variant?: JupyterVariant;
 };
 
@@ -482,6 +485,11 @@ export const JupyterInputOutputPlugin = (
 
               {
                 if (existingOutputNode) {
+                  // A variant the application does not provide: the cell
+                  // says so in its place and is not run as another one.
+                  if (existingOutputNode.refusal) {
+                    return true;
+                  }
                   // Check the existing output node's adapter kernel
                   const existingAdapter = existingOutputNode.__outputAdapter;
 

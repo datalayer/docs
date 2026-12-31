@@ -31,6 +31,7 @@ import {
   type JupyterVariant,
 } from '@datalayer/jupyter-react';
 import { isJupyterOutputNodeOrphaned } from './JupyterOutputNodeUtils';
+import { VariantRefusal, variantRefusal } from './JupyterVariantRefusal';
 
 export type SerializedJupyterOutputNode = Spread<
   {
@@ -39,7 +40,10 @@ export type SerializedJupyterOutputNode = Spread<
     outputs: IOutput[];
     jupyterInputNodeUuid: string;
     jupyterOutputNodeUuid: string;
-    /** `marimo` for a reactive cell; unset means the kernel's own variant. */
+    /**
+     * Handed to jupyter-react as it is: `jupyter`, or a variant the
+     * application registered there. Unset means the kernel's own variant.
+     */
     variant?: JupyterVariant;
     version: 1;
   },
@@ -55,6 +59,11 @@ export class JupyterOutputNode extends DecoratorNode<JSX.Element> {
   __jupyterOutputNodeUuid: string;
   __executeTrigger: number;
   __variant?: JupyterVariant;
+  /**
+   * Set when the application does not provide the cell's variant: the
+   * sentence shown in the cell's place. The cell then does not run.
+   */
+  __refusal?: string;
   __renderTrigger: number;
 
   /** @override */
@@ -80,6 +89,8 @@ export class JupyterOutputNode extends DecoratorNode<JSX.Element> {
     // rising edge re-executed the cell.
     clone.__executeTrigger = node.__executeTrigger;
     clone.__renderTrigger = node.__renderTrigger;
+    // Decided once, with the adapter the versions share.
+    clone.__refusal = node.__refusal;
     return clone;
   }
 
@@ -97,7 +108,13 @@ export class JupyterOutputNode extends DecoratorNode<JSX.Element> {
         serializedNode.outputs,
         undefined,
         false,
-        serializedNode.variant,
+        // The adapter refuses a variant nobody registered by throwing, which
+        // here would be the whole document failing to load. The node keeps
+        // the variant, says so in its place and does not run; its adapter
+        // only holds the saved outputs.
+        variantRefusal(serializedNode.variant) === undefined
+          ? serializedNode.variant
+          : undefined,
       ),
       serializedNode.outputs,
       false,
@@ -120,6 +137,7 @@ export class JupyterOutputNode extends DecoratorNode<JSX.Element> {
   ) {
     super(key);
     this.__variant = variant;
+    this.__refusal = variantRefusal(variant);
     this.__jupyterInputNodeUuid = jupyterInputNodeUuid || UUID.uuid4();
     this.__jupyterOutputNodeUuid = jupyterOutputNodeUuid || UUID.uuid4();
     this.__code = source;
@@ -235,6 +253,9 @@ export class JupyterOutputNode extends DecoratorNode<JSX.Element> {
 
   /** @override */
   decorate(_editor: LexicalEditor, _config: EditorConfig) {
+    if (this.__refusal) {
+      return <VariantRefusal message={this.__refusal} />;
+    }
     // Try to get fresh outputs from model, but if empty/cleared, use cached __outputs.
     // NOTE: Avoid mutating node state here; decorate() should remain a pure render.
     const modelOutputs = this.__outputAdapter?.outputArea?.model?.toJSON();
@@ -314,6 +335,11 @@ export class JupyterOutputNode extends DecoratorNode<JSX.Element> {
     // Otherwise, do not delete (output nodes with valid parents are protected)
   }
 
+  /** The sentence shown when the application does not provide the variant. */
+  get refusal(): string | undefined {
+    return this.getLatest().__refusal;
+  }
+
   removeForce(): void {
     super.remove(false);
   }
@@ -321,6 +347,10 @@ export class JupyterOutputNode extends DecoratorNode<JSX.Element> {
   public executeCode(code: string) {
     const self = this.getWritable();
     self.__code = code;
+
+    if (self.__refusal) {
+      return;
+    }
 
     if (!self.__outputAdapter.kernel) {
       // CRITICAL: No kernel - do nothing, keep old outputs visible

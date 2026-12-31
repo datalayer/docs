@@ -145,7 +145,7 @@ function Menu({ onEditor }: { onEditor: (editor: LexicalEditor) => void }) {
   const all = useMemo(
     () => [
       new Option('Jupyter Cell', () => undefined),
-      new Option('Marimo Cell', () => undefined, true),
+      new Option('Unavailable Block', () => undefined, true),
       new Option('Paragraph', () => undefined),
       new Option('Heading 1', () =>
         editor.update(() => {
@@ -289,12 +289,12 @@ describe('the block menu', () => {
     expect(document.querySelectorAll('[role=option]')).toHaveLength(4);
     expect(highlighted()).toBe('Jupyter Cell');
 
-    // Down from Jupyter Cell: Marimo Cell is disabled, Paragraph is next.
+    // Down from Jupyter Cell: the next option is disabled, Paragraph follows.
     expect(await press(editor, KEY_ARROW_DOWN_COMMAND, 'ArrowDown')).toBe(true);
     expect(highlighted()).toBe('Paragraph');
     expect(await press(editor, KEY_ARROW_DOWN_COMMAND, 'ArrowDown')).toBe(true);
     expect(highlighted()).toBe('Heading 1');
-    // Up twice: over Marimo Cell again, back to Jupyter Cell.
+    // Up twice: over the disabled option again, back to Jupyter Cell.
     await press(editor, KEY_ARROW_UP_COMMAND, 'ArrowUp');
     await press(editor, KEY_ARROW_UP_COMMAND, 'ArrowUp');
     expect(highlighted()).toBe('Jupyter Cell');

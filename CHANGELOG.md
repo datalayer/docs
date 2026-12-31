@@ -1,5 +1,15 @@
 # Changelog
 
+## Next
+
+- The `documents` MCP toolset ships with this package (`datalayer_docs.toolset`,
+  entry point `datalayer-docs` in `reactor.mcp.extensions`; it was
+  loro-sync's): the `document_` tools join a document's room as a peer, and
+  an edit is one small change in the room. `docs server` serves it on its own
+  rooms at `/mcp?documents`, with `document_list`, for an agent outside the
+  page; the Datalayer MCP server serves the same tools for a document of a
+  space. Needs loro-sync 2.5.0 or later.
+
 <!-- <START NEW CHANGELOG ENTRY> -->
 
 ## 1.0.13

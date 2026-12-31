@@ -31,7 +31,8 @@ dependencies = [
   "reactor_mcp_server>=1.5.10",
   "fastapi>=0.115.0",
   # `server` makes every document a room two tabs edit together (datalayer_docs.sync).
-  "loro-sync>=2.3.0",
+  # Its `mcp` extra: the frame the `documents` toolset is written in (datalayer_docs.toolset).
+  "loro-sync[mcp]>=2.5.0",
   "pydantic>=2.8.0",
   "typer>=0.12",
   "uvicorn>=0.30.0",
@@ -43,6 +44,7 @@ dependencies = [
 jupyter = ["jupyter_server>=2.10,<3", "jupyterlab_server>=2"]
 test = [
   "pytest>=8",
+  "pytest-asyncio>=0.21.0",
   "httpx>=0.27",
   "jupyter_server>=2.10,<3",
   "jupyterlab_server>=2",
@@ -65,6 +67,12 @@ docs = "datalayer_docs.cli:plugin"
 # host's shell.
 [project.entry-points."datalayer.reactor.extensions"]
 docs = "datalayer_docs.extension:extension"
+
+# The `documents` toolset, for any reactor_mcp_server host (this package's own
+# server, the Datalayer MCP server): an agent edits a document in its room,
+# with the people who have it open (datalayer_docs.toolset).
+[project.entry-points."reactor.mcp.extensions"]
+datalayer-docs = "datalayer_docs.toolset:extension"
 
 # The version lives in datalayer_docs/__version__.py; dev/bump_version.py
 # moves it and every package.json copy together (`make bump-patch`).
@@ -107,4 +115,5 @@ artifacts = [
 ]
 
 [tool.pytest.ini_options]
+asyncio_mode = "auto"
 testpaths = ["tests/python"]

@@ -7,13 +7,18 @@
 from __future__ import annotations
 
 import asyncio
+import socket
 from pathlib import Path
 
 import pytest
+import uvicorn
 from fastapi.testclient import TestClient
+from loro_sync.kinds.document import paragraph
 from mcp.server.mcpserver.exceptions import ToolError
+from reactor_mcp_server import parse_selection
 
 from datalayer_docs.host import create_app
+from datalayer_docs.storage import DocStore, plain_text
 
 
 def _app(root: Path, tmp_path: Path):
@@ -83,3 +88,75 @@ def test_the_endpoint_answers_this_machines_own_page_only(root: Path, tmp_path: 
         assert foreign.status_code == 403
     with TestClient(_app(root, tmp_path), base_url="http://rebound.example:8797") as client:
         assert client.get("/mcp/toolsets").status_code == 403
+
+
+# -- the `documents` toolset, on this server's rooms
+
+
+def _state(*lines: str) -> dict:
+    return {
+        "root": {
+            "children": [paragraph(line) for line in lines],
+            "direction": None,
+            "format": "",
+            "indent": 0,
+            "type": "root",
+            "version": 1,
+        }
+    }
+
+
+def test_the_toolset_is_served_to_whoever_asks_for_it(root: Path, tmp_path: Path) -> None:
+    app = create_app(with_ui=False, docs_dir=tmp_path / "store", files_root=root, origin="http://127.0.0.1:8798")
+    host = app.state.mcp_host
+    # The page's agent has the docs_ commands: by default it sees the file tools only.
+    assert set(host.build().tool_names) == {"list_files", "read_file", "write_file"}
+    asked = host.build(parse_selection("documents"))
+    assert asked.toolsets == {"files", "documents"}
+    assert {"document_list", "document_read", "document_insert_paragraph", "document_get_presence"} <= set(asked.tool_names)
+    # Without the server's address there are no rooms to join: file tools only.
+    assert [toolset.name for toolset in _app(root, tmp_path).state.mcp_host.declared_toolsets()] == ["files"]
+
+
+async def test_a_document_file_is_edited_in_its_room_by_the_tools(root: Path, tmp_path: Path) -> None:
+    """The tools the Datalayer MCP server serves for a document of a space,
+    on a `.docs` file: the room is filled from the file, an edit is one
+    operation in the room, and the server writes the file from the room."""
+    store = DocStore(tmp_path / "store")
+    store.put("notes", "plan", "Plan", _state("First"))
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    app = create_app(with_ui=False, docs_dir=tmp_path / "store", files_root=root, origin=f"http://127.0.0.1:{port}")
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
+    serving = asyncio.create_task(server.serve())
+    try:
+        while not server.started:
+            await asyncio.sleep(0.01)
+        mcp = app.state.mcp_host.build(parse_selection("documents")).server
+
+        async def call(tool: str, **arguments):
+            return (await mcp.call_tool(tool, arguments)).structured_content
+
+        assert await call("document_list") == {
+            "total": 1,
+            "offset": 0,
+            "documents": [{"id": "notes/plan", "name": "Plan", "space": "notes"}],
+        }
+        read = await call("document_read", room_id="notes/plan")
+        assert [block["text"] for block in read["blocks"]] == ["First"]
+        await call("document_insert_paragraph", room_id="notes/plan", text="Second")
+        await call("document_set_block_text", room_id="notes/plan", index=0, text="First, changed")
+        # One room, one socket, kept between the calls.
+        assert len(app.state.docs_sync.rooms.get_room("document", "notes/plan").connections) == 1
+        with pytest.raises(ToolError, match="No document notes/nothing"):
+            await mcp.call_tool("document_read", {"room_id": "notes/nothing"})
+
+        # The server writes the document's file from the room.
+        deadline = asyncio.get_running_loop().time() + 20
+        while plain_text(DocStore(tmp_path / "store").get("notes/plan").content).splitlines() != ["First, changed", "Second"]:
+            assert asyncio.get_running_loop().time() < deadline
+            await asyncio.sleep(0.1)
+    finally:
+        server.should_exit = True
+        await serving

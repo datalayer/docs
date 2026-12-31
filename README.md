@@ -107,6 +107,23 @@ as the sandbox, the MCP server answers this machine's own page only: a
 request from another site, or to a name that is not a loopback one, is
 refused.
 
+The same MCP server has the **`documents` toolset**, for an agent outside the
+page (one in a terminal or an editor, connected to
+`http://127.0.0.1:<port>/mcp?documents`): `document_list`, `document_read`,
+`document_read_block`, `document_insert_paragraph`, `document_insert_heading`,
+`document_insert_quote`, `document_insert_code`, `document_insert_jupyter_cell`,
+`document_insert_block`, `document_set_block_text`, `document_move_block`,
+`document_delete_block` and `document_get_presence`. A tool joins the
+document's room as a peer and stays in it: you see the agent in the block it
+edits, each edit is one small change in the room (a block inserted, moved,
+its text changed), never the document written again, and the server writes
+the `.docs` file from the room as it does for your own edits. These are the
+tools the Datalayer MCP server serves for a document kept in a space
+(`https://mcp.datalayer.run/mcp?documents`): the toolset ships with this
+package (`datalayer_docs.toolset`, the `datalayer-docs` entry point of
+`reactor.mcp.extensions`) and any reactor MCP server that has the package
+installed can serve it.
+
 ### Two tabs, one document
 
 A document open in two tabs of `docs server` is edited together: each tab

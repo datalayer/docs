@@ -191,7 +191,11 @@ def test_server_gives_the_agent_a_sandbox_in_the_folder_it_runs_in(tmp_path: Pat
     assert result.exit_code == 0, result.output
     # And an MCP server, with the file tools of the same folder.
     assert captured["mcp"]["url"] == "/mcp" and "write_file" in captured["mcp"]["tools"]
-    assert captured["files"] == [f"List, read and write the files under {tmp_path.resolve()}."]
+    assert captured["files"] == [
+        f"List, read and write the files under {tmp_path.resolve()}.",
+        # The documents toolset, on this server's rooms, for whoever asks for it.
+        "Read and edit a collaborative document, block by block, with the people who have it open.",
+    ]
     assert "The agent's MCP server: http://127.0.0.1:" in result.output
     assert captured["sandbox"]["root"] == str(tmp_path.resolve())
     assert captured["sandbox"]["variant"] == "jupyter-server" and captured["ran"] == 200

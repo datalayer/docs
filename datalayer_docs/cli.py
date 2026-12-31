@@ -225,7 +225,13 @@ def server(
         with _serving_sandbox(host) as sandbox:
             # The agent's MCP server works in the sandbox's folder: loopback only, as it.
             application = create_app(
-                with_ui=ui, docs_dir=selected_dir, sandbox=sandbox, files_root=sandbox.root, user_name=user_name
+                with_ui=ui,
+                docs_dir=selected_dir,
+                sandbox=sandbox,
+                files_root=sandbox.root,
+                user_name=user_name,
+                # Where the `documents` toolset joins this server's rooms.
+                origin=f"http://{host}:{port}",
             )
             typer.secho(local_mcp_line(application.state.mcp_host, f"http://{host}:{port}"), fg=typer.colors.GREEN, err=True)
             typer.secho(f"Datalayer Docs on {url}", fg=typer.colors.GREEN, err=True)

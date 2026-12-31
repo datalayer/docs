@@ -10,7 +10,6 @@ export * from './getSelectedNode';
 export * from './guard';
 export * from './invariant';
 export * from './join';
-export * from './loom';
 export * from './point';
 export * from './rect';
 export * from './selection';

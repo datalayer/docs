@@ -12,28 +12,35 @@
  * state — is the root extension made in `createEditorExtension`. What still
  * renders as a React plug-in is what needs the host's DOM or context: the
  * toolbar and the floating menus that hang off an anchor element, the table
- * menus, the comments panel, the notebook loader, the collaboration provider.
+ * menus, the comments panel, the notebook loader, the collaboration.
+ *
+ * A collaborative document takes one prop, `collaboration`: a `document`
+ * room of `@datalayer/loro-sync` the host joined, or the options of one to
+ * join. The room's code is loaded then, and only then.
  *
  * @module editor/Editor
  */
 
-import { useCallback, useState, useEffect, useMemo } from 'react';
+import { Suspense, lazy, useState, useEffect, useMemo } from 'react';
 import {
+  configExtension,
   defineExtension,
   type AnyLexicalExtensionArgument,
   type InitialEditorStateType,
 } from 'lexical';
 import { AutoFocusExtension } from '@lexical/extension';
-import {
-  createWebsocketProvider,
-  LoroCollaborationPlugin,
-} from '@datalayer/lexical-loro';
+import { HistoryExtension } from '@lexical/history';
+import { Flash } from '@primer/react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { LexicalExtensionComposer } from '@lexical/react/LexicalExtensionComposer';
 import { useExtensionComponent } from '@lexical/react/useExtensionComponent';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { INotebookContent } from '@jupyterlab/nbformat';
-import { useJupyter, OnSessionConnection, type Lite } from '@datalayer/jupyter-react';
+import {
+  useJupyter,
+  OnSessionConnection,
+  type Lite,
+} from '@datalayer/jupyter-react';
 import {
   CodeActionMenuPlugin,
   CommentPlugin,
@@ -56,12 +63,29 @@ import {
   JupyterLexicalExtension,
 } from '../extensions';
 import { commentTheme } from '../themes';
-import { SCROLLBAR_CLASS, ScrollbarStyles } from '@datalayer/primer-addons';
 import { DocumentSkeleton } from '../components/DocumentSkeleton';
 import { useLexical } from '../context';
 import { CommentsProvider } from '../context/CommentsContext';
+import {
+  DocBlocksContext,
+  checkDocBlocks,
+  docBlockExtensions,
+  type DocBlock,
+} from '../context/DocBlocksContext';
 import { ToolbarContext } from '../context/ToolbarContext';
 import { LexicalConfigProvider } from '../context/LexicalConfigContext';
+import { collaborationKey, type DocCollaboration } from '../collaboration/room';
+import {
+  EditorCollaborationContext,
+  NO_COLLABORATION,
+} from '../collaboration/state';
+import type { EditorCollaborationReport } from '../collaboration/EditorCollaboration';
+
+// The room, its binding and the CRDT under them: loaded for a collaborative
+// document, never for one edited alone.
+const EditorCollaboration = lazy(
+  () => import('../collaboration/EditorCollaboration'),
+);
 
 type Props = {
   /** Unique identifier for this Lexical document (required for tool operations) */
@@ -81,27 +105,35 @@ type Props = {
   initialEditorState?: InitialEditorStateType;
   /**
    * More of the document, or the bundled parts configured: what only the
-   * host knows, such as `configExtension(LoomExtension, { publicAppId })`.
+   * host knows, such as
+   * `configExtension(MarkdownShortcutsExtension, { transformers })`.
    * Keep the array stable — the editor is rebuilt when it changes.
    */
   extensions?: AnyLexicalExtensionArgument[];
-  collaboration?: {
-    id: string;
-    websocketUrl: string;
-    username?: string;
-    cursorColor?: string;
-    initialEditorState?: InitialEditorStateType;
-    awarenessData?: Record<string, unknown>;
-    providerFactory?: typeof createWebsocketProvider;
-    onIdentityResolved?: (identity: {
-      name: string;
-      color: string;
-      clientID: number;
-    }) => void;
-    /** Told once the room has sent the document; the editor is drawn then. */
-    onInitialization?: (isInitialized: boolean) => void;
-  };
+  /**
+   * Blocks the host adds to the insert menus (the `/` menu and the toolbar's
+   * *Insert*), after the editor's own; the editor is built with the Lexical
+   * extensions they name. Keep the array stable, as `extensions`.
+   */
+  blocks?: readonly DocBlock[];
+  /**
+   * The document as a room, edited with others: a `document` room of
+   * `@datalayer/loro-sync` the host joined (and closes), or the options of
+   * one the editor joins while it is mounted (`{url, id, token, user}`).
+   * Absent, the document is edited alone, from `initialEditorState`.
+   *
+   * The room says what the editor holds: `initialEditorState` is not read.
+   * The others are listed in the editor's header, their carets and
+   * selections drawn in the text; a `view` room makes the editor read-only,
+   * and the header says so.
+   */
+  collaboration?: DocCollaboration;
 };
+
+const NO_BLOCKS: readonly DocBlock[] = [];
+
+/** A room that has not reported yet: nothing is drawn but the skeleton. */
+const WAITING_FOR_THE_ROOM = { ...NO_COLLABORATION, active: true };
 
 export const EDITOR_NAMESPACE = 'Jupyter Lexical Example';
 
@@ -110,8 +142,7 @@ const PLACEHOLDER_TEXT = 'Code and analyse data.';
 /**
  * The root extension of this editor: the shared document plus this editor's
  * own choices. `initialEditorState` left `undefined` gives an empty paragraph
- * to type in; `null` leaves the document empty for a collaboration provider
- * to fill. `extensions` are the host's own additions and configurations,
+ * to type in; `null` leaves the document empty for a room to fill. `extensions` are the host's own additions and configurations,
  * after the bundle so that a `configExtension` of one of its parts applies.
  *
  * Keep the result stable — the composer rebuilds the editor whenever it
@@ -198,23 +229,20 @@ export function EditorContainer(props: Props) {
   const [isLinkEditMode, setIsLinkEditMode] = useState<boolean>(false);
   const [floatingAnchorElem, setFloatingAnchorElem] =
     useState<HTMLDivElement | null>(null);
-  // A collaborative document is not here until its room has sent the first
-  // snapshot: an editor drawn before that is an empty page with a placeholder
-  // for a document that exists. Without collaboration the state is known at
-  // mount and there is nothing to wait for.
-  // Remembered per room, so another room starts waiting again.
-  const collaborationId = collaboration?.id;
-  const [initializedRoom, setInitializedRoom] = useState<string>();
-  const initialized =
-    collaborationId === undefined || initializedRoom === collaborationId;
-  const onInitialization = collaboration?.onInitialization;
-  const onInitialized = useCallback(
-    (isInitialized: boolean) => {
-      setInitializedRoom(isInitialized ? collaborationId : undefined);
-      onInitialization?.(isInitialized);
-    },
-    [collaborationId, onInitialization],
-  );
+  // A collaborative document is not here until its room has sent it: an
+  // editor drawn before that is an empty page with a placeholder for a
+  // document that exists. Without collaboration the state is known at mount
+  // and there is nothing to wait for.
+  // What the room reports is kept with the collaboration it is about, so
+  // another room starts waiting again.
+  const [reported, setReported] = useState<EditorCollaborationReport>();
+  const [header, setHeader] = useState<HTMLDivElement | null>(null);
+  const state = !collaboration
+    ? NO_COLLABORATION
+    : reported && reported.key === collaborationKey(collaboration)
+      ? reported
+      : WAITING_FOR_THE_ROOM;
+  const initialized = !collaboration || state.initialized;
 
   const onRef = (_floatingAnchorElem: HTMLDivElement) => {
     if (_floatingAnchorElem !== null) {
@@ -223,94 +251,122 @@ export function EditorContainer(props: Props) {
   };
 
   return (
-    <div className="editor-container">
-      {/* primer-addons' discreet scrollbar, for the scroller and the code blocks (the theme's `code`). */}
-      <ScrollbarStyles />
-      <ToolbarPlugin
-        editor={editor}
-        activeEditor={activeEditor}
-        setActiveEditor={setActiveEditor}
-        setIsLinkEditMode={setIsLinkEditMode}
-      />
-      <div className="editor-inner">
+    <EditorCollaborationContext.Provider value={state}>
+      <div className="editor-container">
         {collaboration && (
-          <LoroCollaborationPlugin
-            id={collaboration.id}
-            shouldBootstrap
-            showCollaborators
-            username={collaboration.username}
-            cursorColor={collaboration.cursorColor}
-            initialEditorState={collaboration.initialEditorState}
-            awarenessData={collaboration.awarenessData}
-            providerFactory={
-              collaboration.providerFactory ?? createWebsocketProvider
-            }
-            websocketUrl={collaboration.websocketUrl}
-            onIdentityResolved={collaboration.onIdentityResolved}
-            onInitialization={onInitialized}
+          <div
+            className="editor-collaboration"
+            ref={setHeader}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'flex-end',
+              minHeight: 28,
+              padding: '4px 8px',
+            }}
           />
         )}
-        {initialized ? (
-          <div className={`editor-scroller ${SCROLLBAR_CLASS}`}>
-            <div className="editor" ref={onRef}>
-              <ContentEditable
-                className="editor-input"
-                placeholder={<Placeholder />}
-                aria-placeholder={PLACEHOLDER_TEXT}
-              />
-            </div>
-          </div>
-        ) : (
-          <DocumentSkeleton maxWidth="100%" />
-        )}
-        {treeView && <TreeViewPlugin />}
-        {id && <LexicalStatePlugin />}
-        <TableCellResizerPlugin />
-        <TableActionMenuPlugin />
-        <TableHoverActionsV2Plugin />
-        <RuntimePlugins
-          runtimeEnabled={runtimeEnabled}
-          lite={lite}
-          onSessionConnection={onSessionConnection}
+        <ToolbarPlugin
+          editor={editor}
+          activeEditor={activeEditor}
+          setActiveEditor={setActiveEditor}
+          setIsLinkEditMode={setIsLinkEditMode}
         />
-        <NbformatContentPlugin notebook={notebook} />
-        <CodeActionMenuPlugin />
-        <EditorContextPlugin />
-        <TableOfContentsPlugin />
-        <ScrollToTopPlugin />
-        <CommentPlugin providerFactory={undefined} />
-        {floatingAnchorElem && (
-          <>
-            <DraggableBlockPlugin anchorElem={floatingAnchorElem} />
-            <FloatingLinkEditorPlugin
-              anchorElem={floatingAnchorElem}
-              isLinkEditMode={isLinkEditMode}
-              setIsLinkEditMode={setIsLinkEditMode}
-            />
-            <FloatingTextFormatToolbarPlugin
-              anchorElem={floatingAnchorElem}
-              setIsLinkEditMode={setIsLinkEditMode}
-            />
-          </>
-        )}
+        <div className="editor-inner">
+          {collaboration && (
+            <Suspense fallback={null}>
+              <EditorCollaboration
+                collaboration={collaboration}
+                header={header}
+                onState={setReported}
+              />
+            </Suspense>
+          )}
+          {state.error ? (
+            // The room stopped for good (refused, another kind): said, not retried.
+            <Flash variant="danger">{state.error}</Flash>
+          ) : initialized ? (
+            <div className="editor-scroller">
+              <div className="editor" ref={onRef}>
+                <ContentEditable
+                  className="editor-input"
+                  placeholder={<Placeholder />}
+                  aria-placeholder={PLACEHOLDER_TEXT}
+                />
+              </div>
+            </div>
+          ) : (
+            <DocumentSkeleton maxWidth="100%" />
+          )}
+          {treeView && <TreeViewPlugin />}
+          {id && <LexicalStatePlugin />}
+          <TableCellResizerPlugin />
+          <TableActionMenuPlugin />
+          <TableHoverActionsV2Plugin />
+          <RuntimePlugins
+            runtimeEnabled={runtimeEnabled}
+            lite={lite}
+            onSessionConnection={onSessionConnection}
+          />
+          <NbformatContentPlugin notebook={notebook} />
+          <CodeActionMenuPlugin />
+          <EditorContextPlugin />
+          <TableOfContentsPlugin />
+          <ScrollToTopPlugin />
+          <CommentPlugin />
+          {floatingAnchorElem && (
+            <>
+              <DraggableBlockPlugin anchorElem={floatingAnchorElem} />
+              <FloatingLinkEditorPlugin
+                anchorElem={floatingAnchorElem}
+                isLinkEditMode={isLinkEditMode}
+                setIsLinkEditMode={setIsLinkEditMode}
+              />
+              <FloatingTextFormatToolbarPlugin
+                anchorElem={floatingAnchorElem}
+                setIsLinkEditMode={setIsLinkEditMode}
+              />
+            </>
+          )}
+        </div>
       </div>
-    </div>
+    </EditorCollaborationContext.Provider>
   );
 }
 
 export function Editor(props: Props) {
-  const { id, serviceManager, collaboration, initialEditorState, extensions } =
-    props;
+  const {
+    id,
+    serviceManager,
+    collaboration,
+    initialEditorState,
+    extensions,
+    blocks = NO_BLOCKS,
+  } = props;
 
-  // In collaboration mode, initial content must go through the collaboration
-  // bootstrap path so all peers stay aligned.
+  // The host's extensions, then what its blocks need: stable while both are.
+  const allExtensions = useMemo(() => {
+    checkDocBlocks(blocks);
+    const needed = docBlockExtensions(blocks).filter(
+      extension => !extensions?.includes(extension),
+    );
+    return needed.length ? [...(extensions ?? []), ...needed] : extensions;
+  }, [extensions, blocks]);
+
+  // A room says what the editor holds: the editor starts with nothing, and
+  // undo is the room's (it undoes the local person's changes only), not
+  // Lexical's history. Keyed on whether there is a room, not on which: the
+  // editor is not rebuilt for options made again on a render.
+  const collaborative = collaboration !== undefined;
   const extension = useMemo(
     () =>
-      createEditorExtension(
-        collaboration ? undefined : initialEditorState,
-        extensions,
-      ),
-    [collaboration, initialEditorState, extensions],
+      collaborative
+        ? createEditorExtension(null, [
+            ...(allExtensions ?? []),
+            configExtension(HistoryExtension, { disabled: true }),
+          ])
+        : createEditorExtension(initialEditorState, allExtensions),
+    [collaborative, initialEditorState, allExtensions],
   );
 
   // The content editable is rendered by EditorContainer, where the floating
@@ -318,11 +374,13 @@ export function Editor(props: Props) {
   const content = (
     <LexicalExtensionComposer extension={extension} contentEditable={null}>
       <CommentsProvider>
-        <ToolbarContext>
-          <div className="editor-shell">
-            <EditorContainer {...props} />
-          </div>
-        </ToolbarContext>
+        <DocBlocksContext.Provider value={blocks}>
+          <ToolbarContext>
+            <div className="editor-shell">
+              <EditorContainer {...props} />
+            </div>
+          </ToolbarContext>
+        </DocBlocksContext.Provider>
       </CommentsProvider>
     </LexicalExtensionComposer>
   );

@@ -92,7 +92,7 @@ export const ManualRuntimeControlExample: React.FC = () => {
         try {
           // Create ServerConnection settings
           const serverSettings = ServerConnection.makeSettings({
-            baseUrl: 'https://core1.datalayer.run/api/jupyter-server',
+            baseUrl: 'http://localhost:8888',
             token: 'YOUR_TOKEN_HERE',
             appendToken: true,
           });

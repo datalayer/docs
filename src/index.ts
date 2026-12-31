@@ -5,6 +5,7 @@
  */
 
 export * from './autoindent';
+export * from './collaboration';
 export * from './components';
 export * from './context';
 export * from './convert';

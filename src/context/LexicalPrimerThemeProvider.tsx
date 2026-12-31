@@ -18,6 +18,7 @@ import {
   type PrimerThemeStoreLike,
   usePrimerThemeBridge,
 } from '@datalayer/jupyter-react';
+import { DocThemeStoreContext } from './DocThemeStoreContext';
 import { ThemeContext } from './ThemeContext';
 
 export interface LexicalPrimerThemeProviderProps {
@@ -72,7 +73,9 @@ export function LexicalPrimerThemeProvider(
           }}
         >
           <ThemeContext.Provider value={{ theme: lexicalTheme }}>
-            {children}
+            <DocThemeStoreContext.Provider value={useStore}>
+              {children}
+            </DocThemeStoreContext.Provider>
           </ThemeContext.Provider>
         </Box>
       </JupyterReactTheme>

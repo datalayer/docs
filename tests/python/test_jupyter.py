@@ -21,8 +21,11 @@ def jp_server_config(jp_server_config):
     return {"ServerApp": {"jpserver_extensions": {"datalayer_docs.jupyter": True}}}
 
 
-async def test_config(jp_fetch):
-    response = await jp_fetch("datalayer_docs", "config")
+def test_config(jp_fetch, jp_asyncio_loop):
+    # A plain function driving pytest-jupyter's own loop, the one its server is
+    # on: as a coroutine, pytest-asyncio (asyncio_mode = "auto") would run the
+    # test on another loop, where the request to that server times out.
+    response = jp_asyncio_loop.run_until_complete(jp_fetch("datalayer_docs", "config"))
     assert response.code == 200
     payload = json.loads(response.body)
     assert payload["extension"] == "datalayer_docs"

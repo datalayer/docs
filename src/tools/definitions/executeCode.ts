@@ -24,7 +24,7 @@ export const executeCodeTool: ToolDefinition = {
   displayName: 'Execute Code in Document Kernel',
   toolReferenceName: 'executeCodeInDocument',
   description:
-    'Execute code directly in the document kernel without creating blocks. Runs code and returns execution results immediately. Useful for quick computations, variable inspection, or running commands that should not appear in the document. Works on the active kernel for the currently open .lexical file.',
+    'Execute code directly in the document kernel without creating blocks. Runs code and returns execution results immediately. Useful for quick computations, variable inspection, or running commands that should not appear in the document. Works on the active kernel for the currently open .docs file.',
 
   parameters: zodToToolParameters(executeCodeParamsSchema),
 

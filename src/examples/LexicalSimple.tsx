@@ -4,12 +4,9 @@
  * MIT License
  */
 
-import { useState, useMemo, useCallback } from 'react';
-import { Button, Flash, Heading, Text, ToggleSwitch } from '@primer/react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
+import { Button, Heading, Text, ToggleSwitch } from '@primer/react';
 import { Box, collaboratorColor } from '@datalayer/primer-addons';
-import { useCoreStore } from '@datalayer/core';
-import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
-import { useIAMStore } from '@datalayer/core/lib/state/substates';
 import {
   useLexical,
   Editor,
@@ -28,103 +25,59 @@ const LexicalEditor = ({ hasRuntime }: { hasRuntime: boolean }) => {
   const { editor } = useLexical();
   // Which palette a collaborator's colour comes out of.
   const { theme: themeVariant, colorMode } = useExampleThemeStore();
-  const configuration = useCoreStore(state => state.configuration);
-  /*
-    A Datalayer document room is not open to anyone: the spacer checks an IAM
-    token on the websocket. This reads the same store the product's own
-    document editor reads (`useIAMStore`, see `LiterateEditor` in the
-    landings app), so signing in here is what signing in there is. The older
-    `useSimpleAuthStore` is kept as a fallback for a page that only did the
-    simple sign-in, and `?collabToken=` still overrides both for a quick
-    test against another deployment.
-  */
-  const { token: iamToken } = useIAMStore();
-  const authToken = useSimpleAuthStore(state => state.token);
   const urlParams = new URLSearchParams(window.location.search);
   const isCollaborative =
     urlParams.get('collab') === 'true' || urlParams.get('collabRoom') !== null;
   const collabRoom =
     urlParams.get('collabRoom') || 'jupyter-lexical-collaboration-room';
   const collabPane = urlParams.get('collabPane') || '1';
-  const spacerBaseUrl =
-    configuration?.spacerUrl || 'https://core1.datalayer.run';
-  const collabWsBase =
-    urlParams.get('collabWs') ||
-    `${spacerBaseUrl.replace(/\/$/, '').replace(/^http/, 'ws')}/api/spacer/v1/lexical/ws`;
-  const collabToken =
-    urlParams.get('collabToken') ||
-    iamToken ||
-    authToken ||
-    configuration?.token ||
-    '';
-  /*
-    A local server (`?collabWs=ws://localhost:1235`) asks for nothing; the
-    Datalayer spacer does. Saying so beats a websocket that opens and closes
-    with nothing on screen to explain it.
-  */
-  const roomNeedsToken = !urlParams.get('collabWs');
-  const missingToken = isCollaborative && roomNeedsToken && !collabToken;
-  const collabWs = collabToken
-    ? `${collabWsBase}${collabWsBase.includes('?') ? '&' : '?'}token=${encodeURIComponent(collabToken)}`
-    : collabWsBase;
+  // The Loro server `make start` brings up beside the examples: it serves
+  // every room and asks for no token. A server that asks for one takes it
+  // from `?collabToken=`.
+  const collabWs = urlParams.get('collabWs') || 'ws://localhost:3002';
+  const collabToken = urlParams.get('collabToken') || undefined;
 
   const collaboration = useMemo(() => {
     if (!isCollaborative) {
       return undefined;
     }
-
-    const username = collabPane === '2' ? 'Collaborator 2' : 'Collaborator 1';
+    const name = collabPane === '2' ? 'Collaborator 2' : 'Collaborator 1';
     // Their colour is the theme's, picked by who they are, so both panes
     // agree without either being told (see `CollaboratorPalette`).
-    const color = collaboratorColor(username, themeVariant, colorMode);
-
+    const color = collaboratorColor(name, themeVariant, colorMode);
     return {
+      url: collabWs,
       id: collabRoom,
-      websocketUrl: collabWs,
-      username,
-      cursorColor: color,
-      // Only the first pane seeds the initial rich document. The second pane
-      // starts empty and receives the content through Loro synchronization,
-      // which avoids duplicating the seed into the shared CRDT.
-      initialEditorState:
-        collabPane === '2' ? undefined : INITIAL_LEXICAL_STATE,
-      onIdentityResolved: (identity: {
-        name: string;
-        color: string;
-        clientID: number;
-      }) => {
-        // Report the resolved collaborator identity to the parent window
-        // (the LexicalCollaborative example renders the pane titles).
-        if (window.parent && window.parent !== window) {
-          window.parent.postMessage(
-            {
-              type: 'lexical-collaborator-identity',
-              pane: collabPane,
-              name: identity.name,
-              color: identity.color,
-              clientID: identity.clientID,
-            },
-            '*',
-          );
-        }
-      },
-      awarenessData: {
-        user: {
-          id: `pane-${collabPane}`,
-          username,
-          name: username,
-          color,
-        },
-      },
+      token: collabToken,
+      user: { id: `pane-${collabPane}`, name, color },
     };
   }, [
     collabPane,
     collabRoom,
     collabWs,
+    collabToken,
     isCollaborative,
     themeVariant,
     colorMode,
   ]);
+
+  // Who this pane is, for the parent window: the LexicalCollaborative
+  // example writes it above the pane.
+  const paneName = collaboration?.user.name;
+  const paneColor = collaboration?.user.color;
+  useEffect(() => {
+    if (paneName && window.parent && window.parent !== window) {
+      window.parent.postMessage(
+        {
+          type: 'lexical-collaborator-identity',
+          pane: collabPane,
+          name: paneName,
+          color: paneColor,
+        },
+        window.location.origin,
+      );
+    }
+  }, [collabPane, paneName, paneColor]);
 
   const handleSessionConnection = useCallback(() => {
     // Intentionally no-op: avoid noisy session logs on reconnection/state updates.
@@ -132,18 +85,12 @@ const LexicalEditor = ({ hasRuntime }: { hasRuntime: boolean }) => {
 
   return (
     <Box sx={{ mx: 'auto', maxWidth: 1100, px: 3 }}>
-      {missingToken ? (
-        <Flash variant="warning" sx={{ mb: 3 }}>
-          Not signed in. A Datalayer document room checks an IAM token on the
-          websocket, so this pane will not join one. Sign in, or point the pane
-          at a server that asks for nothing with{' '}
-          <code>?collabWs=ws://localhost:1235</code>.
-        </Flash>
-      ) : null}
       <Box>
-        <Editor treeView
+        <Editor
+          treeView
           id={collaboration?.id}
           collaboration={collaboration}
+          // A room is seeded by its server: this is the document edited alone.
           initialEditorState={INITIAL_LEXICAL_STATE}
           runtimeEnabled={hasRuntime}
           onSessionConnection={handleSessionConnection}

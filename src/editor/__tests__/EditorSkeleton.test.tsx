@@ -8,8 +8,9 @@
  */
 
 /**
- * A collaborative document is drawn once its room has sent it — the
- * skeleton until then, never an empty editor with a placeholder in it.
+ * A collaborative document is drawn once its room has sent it: the skeleton
+ * until then, never an empty editor with a placeholder in it. A room that
+ * stopped for good is said. A document edited alone loads no room.
  */
 
 (
@@ -19,21 +20,32 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { LexicalComposer } from '@lexical/react/LexicalComposer';
+import { collaborationKey } from '../../collaboration/room';
 
 const nullComponent = () => null;
 
 /*
- * The room is a fake that hands the test the plugin's initialization
- * callback, so the test — not a websocket — says when the document arrived.
+ * The collaboration is a fake that hands the test what the editor gave it,
+ * so the test, not a websocket, says when the document arrived.
  */
-const room: { onInitialization?: (isInitialized: boolean) => void } = {};
-jest.mock('@datalayer/lexical-loro', () => ({
-  createWebsocketProvider: jest.fn(),
-  LoroCollaborationPlugin: (props: any) => {
-    room.onInitialization = props.onInitialization;
-    return null;
-  },
-}));
+const room: {
+  loaded: number;
+  collaboration?: any;
+  header?: HTMLElement | null;
+  onState?: (state: any) => void;
+} = { loaded: 0 };
+jest.mock('../../collaboration/EditorCollaboration', () => {
+  room.loaded += 1;
+  return {
+    __esModule: true,
+    default: (props: any) => {
+      room.collaboration = props.collaboration;
+      room.header = props.header;
+      room.onState = props.onState;
+      return null;
+    },
+  };
+});
 /*
  * Everything the editor hangs plugins on is out of scope: they pull the
  * notebook stack in at import time and none of them decide what is drawn.
@@ -98,8 +110,6 @@ jest.mock('@datalayer/primer-addons', () => {
     Box: ({ sx: _sx, children, ...rest }: any) =>
       react.createElement('div', rest, children),
     useColorPalette: () => ({ textLight: '#1f1904', isLight: true }),
-    SCROLLBAR_CLASS: 'dla-scrollbar',
-    ScrollbarStyles: nullComponent,
   };
 });
 jest.mock('@primer/react/experimental', () => ({
@@ -116,7 +126,9 @@ beforeEach(() => {
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
-  room.onInitialization = undefined;
+  room.collaboration = undefined;
+  room.header = undefined;
+  room.onState = undefined;
 });
 
 afterEach(() => {
@@ -124,8 +136,9 @@ afterEach(() => {
   host.remove();
 });
 
-const show = (element: React.ReactNode) => {
-  act(() => {
+// The collaboration is loaded on first use: the render is awaited.
+const show = async (element: React.ReactNode) => {
+  await act(async () => {
     root.render(
       <LexicalComposer
         initialConfig={{
@@ -140,56 +153,92 @@ const show = (element: React.ReactNode) => {
       </LexicalComposer>,
     );
   });
+  await act(async () => {});
 };
 
 const skeleton = () => host.querySelector('[role="status"]');
 const editor = () => host.querySelector('.editor-input');
 
-describe('a collaborative document', () => {
-  it('is the skeleton until the room has sent it, then the editor', () => {
-    show(
-      <EditorContainer
-        collaboration={{ id: 'doc-1', websocketUrl: 'ws://room' }}
-        runtimeEnabled={false}
-      />,
-    );
-    expect(skeleton()?.getAttribute('aria-label')).toBe('Loading the document');
-    expect(editor()).toBeNull();
-    expect(room.onInitialization).toBeDefined();
+const USER = { id: 'u-ada', name: 'Ada Lovelace', color: '#8250df' };
+const options = (id: string) => ({ url: 'ws://room', id, user: USER });
+const report = (collaboration: unknown, state: object) =>
+  act(() =>
+    room.onState!({
+      key: collaborationKey(collaboration as any),
+      active: true,
+      initialized: false,
+      readOnly: false,
+      ...state,
+    }),
+  );
 
-    act(() => room.onInitialization!(true));
+describe('a document with no room', () => {
+  // First: the collaboration module is not loaded by anything before it.
+  it('is the editor at once, and loads no room', async () => {
+    await show(<EditorContainer runtimeEnabled={false} />);
     expect(skeleton()).toBeNull();
     expect(editor()).not.toBeNull();
-  });
-
-  it('tells the host too, and waits again for another room', () => {
-    const told: boolean[] = [];
-    const open = (id: string) =>
-      show(
-        <EditorContainer
-          collaboration={{
-            id,
-            websocketUrl: 'ws://room',
-            onInitialization: isInitialized => told.push(isInitialized),
-          }}
-          runtimeEnabled={false}
-        />,
-      );
-    open('doc-1');
-    act(() => room.onInitialization!(true));
-    expect(told).toEqual([true]);
-    expect(editor()).not.toBeNull();
-
-    open('doc-2');
-    expect(skeleton()).not.toBeNull();
-    expect(editor()).toBeNull();
+    expect(host.querySelector('.editor-collaboration')).toBeNull();
+    expect(room.loaded).toBe(0);
   });
 });
 
-describe('a document with no room', () => {
-  it('is the editor at once', () => {
-    show(<EditorContainer runtimeEnabled={false} />);
+describe('a collaborative document', () => {
+  it('is the skeleton until the room has sent it, then the editor', async () => {
+    const collaboration = options('doc-1');
+    await show(
+      <EditorContainer collaboration={collaboration} runtimeEnabled={false} />,
+    );
+    expect(skeleton()?.getAttribute('aria-label')).toBe('Loading the document');
+    expect(editor()).toBeNull();
+    // The one prop reaches the collaboration as it was given, with the
+    // header the people are drawn in.
+    expect(room.collaboration).toBe(collaboration);
+    expect(room.header).toBe(host.querySelector('.editor-collaboration'));
+    expect(room.header).not.toBeNull();
+
+    report(collaboration, { initialized: true, user: USER });
     expect(skeleton()).toBeNull();
     expect(editor()).not.toBeNull();
+  });
+
+  it('is not rebuilt for options made again, and waits again for another room', async () => {
+    await show(
+      <EditorContainer
+        collaboration={options('doc-1')}
+        runtimeEnabled={false}
+      />,
+    );
+    report(options('doc-1'), { initialized: true });
+    expect(editor()).not.toBeNull();
+
+    // The same room, its options a new object: still the editor.
+    await show(
+      <EditorContainer
+        collaboration={options('doc-1')}
+        runtimeEnabled={false}
+      />,
+    );
+    expect(editor()).not.toBeNull();
+
+    await show(
+      <EditorContainer
+        collaboration={options('doc-2')}
+        runtimeEnabled={false}
+      />,
+    );
+    expect(skeleton()).not.toBeNull();
+    expect(editor()).toBeNull();
+  });
+
+  it('says why a room stopped for good, in place of a skeleton that never ends', async () => {
+    const collaboration = options('doc-1');
+    await show(
+      <EditorContainer collaboration={collaboration} runtimeEnabled={false} />,
+    );
+    report(collaboration, { error: 'This link does not open doc-1.' });
+    expect(skeleton()).toBeNull();
+    expect(editor()).toBeNull();
+    expect(host.textContent).toContain('This link does not open doc-1.');
   });
 });

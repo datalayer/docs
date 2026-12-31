@@ -52,7 +52,6 @@ import {
   KEY_ESCAPE_COMMAND,
   defineExtension,
 } from 'lexical';
-import type { Doc } from 'yjs';
 import {
   $createMarkNode,
   $getMarkIDs,
@@ -64,7 +63,6 @@ import {
 import { AutoFocusExtension, ClearEditorExtension } from '@lexical/extension';
 import { HistoryExtension } from '@lexical/history';
 import { PlainTextExtension } from '@lexical/plain-text';
-import { useCollaborationContext } from '@datalayer/lexical-loro';
 import { LexicalExtensionComposer } from '@lexical/react/LexicalExtensionComposer';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
@@ -72,7 +70,6 @@ import { OnChangePlugin } from '@lexical/react/LexicalOnChangePlugin';
 import { createDOMRange, createRectsFromDOMRange } from '@lexical/selection';
 import { $isRootTextContentEmpty, $rootTextContent } from '@lexical/text';
 import { mergeRegister, registerNestedElementResolver } from '@lexical/utils';
-import { WebsocketProvider } from 'y-websocket';
 import {
   Comment,
   type CommentPerson,
@@ -103,6 +100,7 @@ import CommentEditorTheme from '../themes/CommentEditorTheme';
 import { useModal } from '../hooks/useModal';
 import { useLayoutEffectImpl as useLayoutEffect } from '../hooks/useLayoutEffect';
 import { useComments } from '../context/CommentsContext';
+import { useEditorCollaboration } from '../collaboration/state';
 
 export const INSERT_INLINE_COMMAND: LexicalCommand<void> = createCommand();
 
@@ -968,25 +966,21 @@ function CommentsPanel({
 
 /**
  * Who is writing: the principal the host named, or — with none — somebody
- * anonymous, by the name the collaboration gave them.
+ * anonymous, by the name they have in the document's room (nobody's, for a
+ * document edited alone).
  */
 function useCommentAuthor(): CommentAuthor {
   const { author } = useContext(CommentPeopleContext);
-  const { name } = useCollaborationContext();
-  return author ?? anonymousAuthor(name);
+  const { user } = useEditorCollaboration();
+  return author ?? anonymousAuthor(user?.name);
 }
 
 export function CommentPlugin({
-  providerFactory,
   showFloatingAddButton = true,
   commentStore: givenCommentStore,
   author,
   Avatar,
 }: {
-  providerFactory?: (
-    id: string,
-    yjsDocMap: Map<string, Doc>,
-  ) => WebsocketProvider;
   showFloatingAddButton?: boolean;
   /**
    * Where the threads are kept. Without one they are nodes of the document,

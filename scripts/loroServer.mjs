@@ -12,7 +12,7 @@
  * works is a step they should not have to know about — so `make start` brings
  * this up beside Vite.
  *
- * The server is `lexical-loro`, a Python package. If it is not importable this
+ * The server is `loro-sync`, a Python package. If it is not importable this
  * installs it first (the repository's own checkout when running in the
  * monorepo, the published wheel otherwise).
  *
@@ -27,16 +27,16 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 /** Where the package lives in this monorepo, when it is one. */
-const LOCAL_CHECKOUT = resolve(HERE, '../../../../lexical/loro');
+const LOCAL_CHECKOUT = resolve(HERE, '../../../../loro/sync');
 
 const HOST = process.env.LORO_HOST ?? 'localhost';
 const PORT = process.env.LORO_PORT ?? '3002';
 
 const python = process.env.PYTHON ?? 'python3';
 
-/** Whether `import lexical_loro` works in the interpreter we would use. */
+/** Whether `import loro_sync` works in the interpreter we would use. */
 function isInstalled() {
-  const probe = spawnSync(python, ['-c', 'import lexical_loro'], {
+  const probe = spawnSync(python, ['-c', 'import loro_sync'], {
     stdio: 'ignore',
   });
   return probe.status === 0;
@@ -57,14 +57,14 @@ if (spawnSync(python, ['--version'], { stdio: 'ignore' }).status !== 0) {
 if (!isInstalled()) {
   const target = existsSync(resolve(LOCAL_CHECKOUT, 'pyproject.toml'))
     ? ['-e', LOCAL_CHECKOUT]
-    : ['lexical-loro'];
-  warn(`installing lexical-loro (${target.join(' ')})…`);
+    : ['loro-sync'];
+  warn(`installing loro-sync (${target.join(' ')})…`);
   const install = spawnSync(python, ['-m', 'pip', 'install', ...target], {
     stdio: 'inherit',
   });
   if (install.status !== 0 || !isInstalled()) {
     warn(
-      'could not install lexical-loro — the collaborative example will have no room to join.',
+      'could not install loro-sync — the collaborative example will have no room to join.',
     );
     process.exit(0);
   }
@@ -75,7 +75,7 @@ const server = spawn(
   python,
   [
     '-m',
-    'lexical_loro.cli',
+    'loro_sync.cli',
     '--host',
     HOST,
     '--port',

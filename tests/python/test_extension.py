@@ -47,3 +47,9 @@ def test_the_starter_document_is_the_one_the_interface_makes() -> None:
     python = json.loads((ROOT / "datalayer_docs" / "starter_document.json").read_text())
     typescript = json.loads((ROOT / "src" / "plugin" / "starterDocument.json").read_text())
     assert python == typescript
+
+
+def test_the_examples_are_the_ones_the_interface_offers() -> None:
+    python = json.loads((ROOT / "datalayer_docs" / "example_documents.json").read_text())
+    typescript = json.loads((ROOT / "src" / "plugin" / "exampleDocuments.json").read_text())
+    assert python == typescript

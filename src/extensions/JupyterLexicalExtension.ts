@@ -9,11 +9,11 @@
  *
  * Rich text, history, lists and check lists, links and automatic links,
  * hashtags, tables, horizontal rules, highlighted code blocks, markdown
- * shortcuts, images, equations, YouTube and Loom videos, videos recorded in
+ * shortcuts, images, equations, YouTube videos, videos recorded in
  * the page, collapsibles, drawings, decks,
  * comment anchors, Jupyter cells, executable inputs with their outputs,
- * columns, execution trees, the four PDF exports, the `/` picker, inline
- * completions and the
+ * columns, execution trees, a report's evidence and its lock, the four
+ * PDF exports, the `/` picker, inline completions and the
  * editor's place in the shared store.
  * A host depends on it from its root extension and adds what is its own —
  * the namespace, a theme, an initial state, whether to focus on mount:
@@ -57,6 +57,7 @@ import { CollapsibleExtension } from './CollapsibleExtension';
 import { CommentExtension } from './CommentExtension';
 import { ComponentPickerMenuExtension } from './ComponentPickerMenuExtension';
 import { DeckExtension } from './DeckExtension';
+import { DesignSvgExtension } from './DesignSvgExtension';
 import { EquationsExtension } from './EquationsExtension';
 import { ExcalidrawExtension } from './ExcalidrawExtension';
 import { ExecutionTreeExtension } from './ExecutionTreeExtension';
@@ -68,9 +69,10 @@ import { JupyterInputOutputExtension } from './JupyterInputOutputExtension';
 import { LayoutExtension } from './LayoutExtension';
 import { LexicalStateExtension } from './LexicalStateExtension';
 import { ListMaxIndentLevelExtension } from './ListMaxIndentLevelExtension';
-import { LoomExtension } from './LoomExtension';
 import { MarkdownShortcutsExtension } from './MarkdownShortcutsExtension';
 import { PdfExportExtension } from './PdfExportExtension';
+import { ReportEvidenceExtension } from './ReportEvidenceExtension';
+import { SpreadsheetExtension } from './SpreadsheetExtension';
 import { TableExtension } from './TableExtension';
 import { VideoExtension } from './VideoExtension';
 import { YouTubeExtension } from './YouTubeExtension';
@@ -94,12 +96,14 @@ export const JupyterLexicalExtension = defineExtension({
     ImagesExtension,
     EquationsExtension,
     YouTubeExtension,
-    LoomExtension,
     VideoExtension,
     CollapsibleExtension,
     ExcalidrawExtension,
     DeckExtension,
+    DesignSvgExtension,
+    SpreadsheetExtension,
     ExecutionTreeExtension,
+    ReportEvidenceExtension,
     AutoEmbedExtension,
     CommentExtension,
     JupyterCellExtension,

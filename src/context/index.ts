@@ -5,6 +5,7 @@
  */
 
 export * from './CommentsContext';
+export * from './DocBlocksContext';
 export * from './EmbedHandlersContext';
 export * from './LexicalConfigContext';
 export * from './LexicalContext';

@@ -5,3 +5,5 @@
  */
 
 export * from './DocumentEmbed';
+export * from './DocEditor';
+export * from './docsFile';

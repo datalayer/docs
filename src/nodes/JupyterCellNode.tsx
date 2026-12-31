@@ -17,6 +17,7 @@ import { IOutput } from '@jupyterlab/nbformat';
 import { JupyterCellProps } from './../plugins/JupyterCellPlugin';
 import { Cell, type JupyterVariant } from '@datalayer/jupyter-react';
 import { debugLog } from '../utils/debugLog';
+import { VariantRefusal, variantRefusal } from './JupyterVariantRefusal';
 
 const TYPE = 'jupyter-cell';
 
@@ -88,6 +89,10 @@ export class JupyterCellNode extends DecoratorNode<ReactNode> {
     debugLog(
       `decorate -> key: ${this.getKey()} outputs: ${this.__outputs} data: ${this.__data}`,
     );
+    const refusal = variantRefusal(this.__variant);
+    if (refusal) {
+      return <VariantRefusal message={refusal} />;
+    }
     return (
       <Cell
         source={this.__code}
@@ -130,7 +135,10 @@ export class JupyterCellNode extends DecoratorNode<ReactNode> {
     return this.__autoStart;
   }
 
-  /** `marimo` for a reactive cell; unset means the kernel's own variant. */
+  /**
+   * Handed to jupyter-react as it is: `jupyter`, or a variant the
+   * application registered there. Unset means the kernel's own variant.
+   */
   get variant(): JupyterVariant | undefined {
     return this.__variant;
   }

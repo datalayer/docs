@@ -26,11 +26,8 @@ export type SerializedCommentThreadNode = Spread<
 
 /**
  * CommentThreadNode stores comment thread data as a Lexical node.
- * This node syncs automatically via the Loro collaboration provider.
- *
- * Unlike the original CommentPlugin which used Yjs for comment storage,
- * this approach stores comments directly in the Lexical editor state,
- * making them part of the document JSON and enabling automatic sync.
+ * The threads are part of the document: they are in its JSON, and in a
+ * collaborative document they travel through its room like any other node.
  */
 export class CommentThreadNode extends DecoratorNode<JSX.Element> {
   __id: string;

@@ -27,13 +27,8 @@ import { ThemeProvider } from '@primer/react';
 
 // The notebook stack behind the package's index is never reached here.
 jest.mock('@datalayer/jupyter-react', () => ({ __esModule: true }));
-// Nor is the Loro room: its CRDT ships as browser ESM over WebAssembly. The
-// plug-in asks the collaboration context only for the name a comment is
-// written under.
-jest.mock('@datalayer/lexical-loro', () => ({
-  __esModule: true,
-  useCollaborationContext: () => ({ name: 'Ada Lovelace' }),
-}));
+// Nor is a room: the plug-in asks the editor's collaboration state only for
+// the name a comment is written under, and loads no CRDT for it.
 jest.mock('../../components/ExcalidrawModal', () => ({
   __esModule: true,
   default: () => null,

@@ -12,7 +12,7 @@ whole editor — Lexical, the Jupyter stack, Excalidraw — and heavy, so unlike
 decks this hook builds them only when ``DATALAYER_DOCS_BUILD_JS=1`` says so.
 Whatever ``make build`` already wrote to ``share/`` is packaged either way;
 without it the wheel is the CLI, the API and the Reactor extension, and
-``docs serve`` says the interface is missing.
+``docs server`` says the interface is missing.
 """
 
 from __future__ import annotations

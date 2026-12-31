@@ -26,12 +26,18 @@ import {
   type DocsPluginConfig,
 } from '..';
 import {
+  DOC_EXAMPLES,
+  cancelNewDoc,
+  createDoc,
   docById,
+  docId,
+  exampleContent,
   getDocsState,
   listDocs,
   openDoc,
   plainText,
   registerDocs,
+  replaceDoc,
   resetDocsState,
   slugify,
   starterContent,
@@ -161,6 +167,108 @@ describe('DocsPlugin', () => {
     ).rejects.toThrow('root');
     await reactor.executeCommand(DOCS_DATA_COMMANDS.deleteDoc, { id: 'two' });
     expect(listDocs().map(d => d.slug)).toEqual(['one']);
+  });
+
+  it('starts a document as a copy of an example, and refuses an unknown one', async () => {
+    const reactor = await startReactor();
+    const [example] = DOC_EXAMPLES;
+    await reactor.executeCommand(DOCS_DATA_COMMANDS.createDoc, {
+      slug: 'weekly',
+      title: 'Weekly',
+      example: example.id,
+    });
+    expect(docById('weekly')!.content).toEqual(
+      exampleContent(example.id, 'Weekly'),
+    );
+    expect(plainText(docById('weekly')!.content).split('\n')[0]).toBe('Weekly');
+    await expect(
+      reactor.executeCommand(DOCS_DATA_COMMANDS.createDoc, {
+        slug: 'other',
+        title: 'Other',
+        example: 'nope',
+      }),
+    ).rejects.toThrow('There is no example "nope"');
+    await expect(
+      reactor.executeCommand(DOCS_DATA_COMMANDS.createDoc, {
+        slug: 'other',
+        title: 'Other',
+        example: example.id,
+        content: starterContent('Other'),
+      }),
+    ).rejects.toThrow('not both');
+    await expect(
+      reactor.executeCommand(DOCS_DATA_COMMANDS.createDoc, {
+        slug: 'other',
+        title: 'Other',
+        example: 3,
+      }),
+    ).rejects.toThrow('must be the id of an example');
+    expect(docById('other')).toBeUndefined();
+    const [create] = agentTools.commands.filter(
+      c => c.command === DOCS_DATA_COMMANDS.createDoc,
+    );
+    expect(
+      (
+        create.parameters!.properties as unknown as {
+          example: { enum: string[] };
+        }
+      ).example.enum,
+    ).toEqual(DOC_EXAMPLES.map(e => e.id));
+  });
+
+  it('opens New document on an example, or says why it cannot', async () => {
+    const reactor = await startReactor();
+    const [, example] = DOC_EXAMPLES;
+    expect(
+      await reactor.executeCommand(DOCS_COMMANDS.create, {
+        example: example.id,
+      }),
+    ).toEqual({ ok: true });
+    expect(getDocsState()).toMatchObject({
+      creating: true,
+      creatingFrom: example.id,
+    });
+    cancelNewDoc();
+    expect(
+      await reactor.executeCommand(DOCS_COMMANDS.create, { example: 'nope' }),
+    ).toMatchObject({ ok: false, error: expect.stringContaining('nope') });
+    expect(getDocsState().creating).toBe(false);
+    const created = await createDoc({
+      title: 'From the dialog',
+      collection: 'notes',
+      example: example.id,
+    });
+    expect(docId(created)).toBe('notes/from-the-dialog');
+    expect(created.content).toEqual(
+      exampleContent(example.id, 'From the dialog'),
+    );
+    expect(getDocsState().creatingFrom).toBeUndefined();
+  });
+
+  it('starts the editor again from a command’s change, and drops its late save', async () => {
+    const reactor = await startReactor();
+    const revision = docById('tests/one')!.revision ?? 0;
+    // The editor's own save: the same editor goes on.
+    await replaceDoc(
+      'tests/one',
+      { content: starterContent('Typed') },
+      { revision },
+    );
+    expect(docById('tests/one')!.revision).toBe(revision);
+    const changed = reactor.executeCommand(DOCS_DATA_COMMANDS.updateDoc, {
+      id: 'tests/one',
+      content: starterContent('By the agent'),
+    });
+    // Asked while the change is written, from the content before it.
+    const late = replaceDoc(
+      'tests/one',
+      { content: starterContent('Typed') },
+      { revision },
+    );
+    await Promise.all([changed, late]);
+    const doc = docById('tests/one')!;
+    expect(doc.revision).toBe(revision + 1);
+    expect(plainText(doc.content).split('\n')[0]).toBe('By the agent');
   });
 
   it('saves through the backend it was given', async () => {

@@ -24,7 +24,7 @@ export const deleteBlocksTool: ToolDefinition = {
   displayName: 'Delete Lexical Block(s)',
   toolReferenceName: 'deleteBlocks',
   description:
-    'Delete one or more blocks from the currently open Lexical document by block_id. Pass array of block IDs to delete. WORKFLOW: 1) Call readAllBlocks to get block_id values, 2) Pass block_id array to delete. Validates all IDs exist before deletion. This permanently removes blocks and changes appear immediately. Works on active .lexical file.',
+    'Delete one or more blocks from the currently open Lexical document by block_id. Pass array of block IDs to delete. WORKFLOW: 1) Call readAllBlocks to get block_id values, 2) Pass block_id array to delete. Validates all IDs exist before deletion. This permanently removes blocks and changes appear immediately. Works on active .docs file.',
 
   parameters: zodToToolParameters(deleteBlocksParamsSchema),
 

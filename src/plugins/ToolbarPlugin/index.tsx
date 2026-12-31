@@ -25,7 +25,11 @@ import { $isHeadingNode } from '@lexical/rich-text';
 import { INSERT_COLLAPSIBLE_COMMAND } from '../CollapsiblePlugin';
 import { INSERT_EXCALIDRAW_COMMAND } from '../excalidraw/ExcalidrawPlugin';
 import { INSERT_DECK_COMMAND } from '../../extensions/DeckExtension';
-import { INSERT_LOOM_COMMAND } from '../../extensions/LoomExtension';
+import {
+  DESIGN_SVG_BLOCK_TITLE,
+  InsertDesignSvgDialog,
+} from '../../components/InsertDesignSvgDialog';
+import { INSERT_SPREADSHEET_COMMAND } from '../../extensions/SpreadsheetExtension';
 import { INSERT_VIDEO_COMMAND } from '../../extensions/VideoExtension';
 import { INSERT_TABLE_WITH_DIALOG_COMMAND } from '../TablePlugin';
 import {
@@ -74,10 +78,12 @@ import {
   FileMediaIcon,
   HistoryIcon,
   HorizontalRuleIcon,
+  ImageIcon,
   ItalicIcon,
   LinkIcon,
   ListOrderedIcon,
   ListUnorderedIcon,
+  NumberIcon,
   PaintbrushIcon,
   PlusIcon,
   QuoteIcon,
@@ -87,7 +93,6 @@ import {
   TableIcon,
   TriangleDownIcon,
   TypographyIcon,
-  VideoIcon,
   XIcon,
 } from '@primer/octicons-react';
 
@@ -110,6 +115,7 @@ import {
   useToolbarState,
 } from '../../context/ToolbarContext';
 import { useComments } from '../../context/CommentsContext';
+import { useDocBlocks } from '../../context/DocBlocksContext';
 import useModal from '../../hooks/useModal';
 import { getSelectedNode } from '../../utils/getSelectedNode';
 import { sanitizeUrl } from '../../utils/url';
@@ -647,6 +653,7 @@ export function ToolbarPlugin({
   const { showComments, toggleComments } = useComments();
 
   const canViewerSeeInsertDropdown = !toolbarState.isImageCaption;
+  const blocks = useDocBlocks();
   const canViewerSeeInsertCodeButton = !toolbarState.isImageCaption;
 
   // --- Build ToolbarItem[] from toolbar state ---
@@ -1082,20 +1089,40 @@ export function ToolbarPlugin({
             onClick: () =>
               activeEditor.dispatchCommand(INSERT_VIDEO_COMMAND, undefined),
           },
-          // Recorded with the author's Loom account, and saved there.
-          {
-            key: 'loom',
-            label: 'Loom Video',
-            icon: VideoIcon,
-            onClick: () =>
-              activeEditor.dispatchCommand(INSERT_LOOM_COMMAND, undefined),
-          },
           {
             key: 'deck',
             label: 'Deck Slide',
             icon: FileMediaIcon,
             onClick: () =>
               activeEditor.dispatchCommand(INSERT_DECK_COMMAND, undefined),
+          },
+          // An SVG of the Datalayer design library, picked from its thumbnails.
+          {
+            key: 'design-svg',
+            label: DESIGN_SVG_BLOCK_TITLE,
+            icon: ImageIcon,
+            onClick: () =>
+              showModal(
+                'Insert a Design SVG',
+                onClose => (
+                  <InsertDesignSvgDialog
+                    activeEditor={activeEditor}
+                    onClose={onClose}
+                  />
+                ),
+                false,
+                'xlarge',
+              ),
+          },
+          {
+            key: 'spreadsheet',
+            label: 'Spreadsheet',
+            icon: NumberIcon,
+            onClick: () =>
+              activeEditor.dispatchCommand(
+                INSERT_SPREADSHEET_COMMAND,
+                undefined,
+              ),
           },
           {
             key: 'image',
@@ -1131,8 +1158,7 @@ export function ToolbarPlugin({
                 />
               )),
           },
-          // "Embed …", as in the / menu: "Loom Video" alone is the block
-          // that records one.
+          // "Embed …", as in the / menu.
           ...EmbedConfigs.map(embedConfig => ({
             key: `embed-${embedConfig.type}`,
             label: `Embed ${embedConfig.contentName}`,
@@ -1141,6 +1167,13 @@ export function ToolbarPlugin({
                 INSERT_EMBED_COMMAND,
                 embedConfig.type,
               ),
+          })),
+          // What the host added (the editor's `blocks`), after the editor's own.
+          ...blocks.map(block => ({
+            key: `block-${block.id}`,
+            label: block.title,
+            icon: block.icon,
+            onClick: () => block.insert(activeEditor),
           })),
         ];
 
@@ -1248,6 +1281,7 @@ export function ToolbarPlugin({
     editor,
     canViewerSeeInsertCodeButton,
     canViewerSeeInsertDropdown,
+    blocks,
     showComments,
     toggleComments,
     insertLink,

@@ -8,7 +8,7 @@
  * The Docs interface, built into the wheel.
  *
  * The output lands under `share/datalayer/reactor/apps/docs`, which is what
- * `docs serve` serves and what `hatch` packages.
+ * `docs server` serves and what `hatch` packages.
  *
  * `__DOCS_BACKEND_URL__` is empty in a production build — the Python host
  * serves this bundle from the same origin as the API — and points at the

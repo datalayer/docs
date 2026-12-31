@@ -124,6 +124,20 @@ package (`datalayer_docs.toolset`, the `datalayer-docs` entry point of
 `reactor.mcp.extensions`) and any reactor MCP server that has the package
 installed can serve it.
 
+**`document_show`** draws the document in the conversation, where the
+conversation is drawn by a host of
+[MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (Claude, VS
+Code, the Datalayer chat); elsewhere it answers one sentence. The page
+(`ui://datalayer-docs/view.html`) is one small document (6 kB of script, no
+editor) that holds no token and fetches nothing: it draws the run of blocks
+the tool answered (200 by default) and asks the host for the next run or a
+fresh one, as a call of `document_show` checked like any other. It does not
+follow the document while people edit it: Refresh draws it again. Every text
+is written as text, a link is opened by the host, and only a picture written
+in the document is drawn. Drawings, videos, embedded decks and spreadsheets,
+and outputs that are markup are named where they stand, not drawn, and are
+not sent to the page.
+
 ### Two tabs, one document
 
 A document open in two tabs of `docs server` is edited together: each tab

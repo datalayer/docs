@@ -13,6 +13,7 @@ from loro_sync.mcp import Caller, DirectLocator, Rooms
 from loro_sync.rooms import serve_websockets
 from mcp.server.mcpserver.exceptions import ToolError
 from reactor_mcp_server import build_host
+from reactor_mcp_server.extensions import apps
 
 from datalayer_docs.toolset import DocumentsExtension
 from datalayer_docs.__version__ import __version__
@@ -27,7 +28,7 @@ class Served:
         self.url = f"ws://localhost:{listener.sockets[0].getsockname()[1]}"
         self.who = Caller(credential="editor", user_id="agent:ada", name="Ada's agent")
         self.rooms = Rooms(locator=DirectLocator(self.url), caller=self.caller, open_timeout=3.0)
-        self.extensions = [DocumentsExtension(self.rooms)]
+        self.extensions = [DocumentsExtension(self.rooms), apps.extension()]
         self.host = build_host(self.extensions, name="toolset-test")
         self.mcp = self.host.build().server
 
@@ -91,10 +92,10 @@ async def refused(served, tool: str, **arguments) -> str:
 async def test_the_toolset_says_what_it_is(served):
     (toolset,) = served.host.declared_toolsets()
     assert toolset.name == "documents" and toolset.instructions
-    (extension,) = served.extensions
+    extension = served.extensions[0]
     assert extension.manifest().name == "datalayer-docs" and extension.manifest().version == __version__
     tools = await served.mcp.list_tools()
-    assert len(tools) == 12 and "document_list" not in {tool.name for tool in tools}
+    assert len(tools) == 13 and "document_list" not in {tool.name for tool in tools}
     for tool in tools:
         assert tool.name.startswith("document_"), tool.name
         assert tool.title and tool.annotations.title == tool.title, tool.name
@@ -105,7 +106,7 @@ async def test_the_toolset_says_what_it_is(served):
         assert "room_id" in tool.input_schema["required"], tool.name
         for name, argument in tool.input_schema["properties"].items():
             assert argument.get("description"), f"{tool.name}.{name}"
-        reads = tool.name.split("_", 1)[1].startswith(("read", "list", "get"))
+        reads = tool.name.split("_", 1)[1].startswith(("read", "list", "get", "show"))
         assert said.read_only_hint is reads, tool.name
 
 
@@ -122,7 +123,7 @@ async def test_a_catalogue_gives_the_toolset_its_list(served):
         return [{"id": "a", "name": "First"}, {"id": "b", "name": "Second"}]
 
     rooms = Rooms(locator=DirectLocator(served.url), caller=served.caller, catalogue=catalogue)
-    host = build_host([DocumentsExtension(rooms)], name="listed")
+    host = build_host([DocumentsExtension(rooms), apps.extension()], name="listed")
     answer = (await host.build().server.call_tool("document_list", {"limit": 1})).structured_content
     assert answer == {"total": 2, "offset": 0, "documents": [{"id": "a", "name": "First"}]}
     host.stop()

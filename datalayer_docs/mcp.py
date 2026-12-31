@@ -38,6 +38,8 @@ from reactor_mcp_server import (
     include_local_mcp_server,
 )
 
+from reactor_mcp_server.extensions import apps
+
 from .__version__ import __version__
 from .sync import SYNC_ROUTE, DocsSync
 from .toolset import DocumentsExtension
@@ -111,8 +113,9 @@ def include_mcp_server(app: Any, root: Path, sync: DocsSync | None = None, origi
     (``http://127.0.0.1:8798``), the ``documents`` toolset is served too, for
     whoever asks for it.
     """
-    extensions: list[McpExtension] = [FilesExtension(root), DocsFilesNote()]
+    extensions: list[Any] = [FilesExtension(root), DocsFilesNote()]
     if sync is not None and origin:
-        extensions.append(DocumentsExtension(local_rooms(sync, origin)))
+        # The toolset, and the foundation's extension that serves its page (`document_show`, MCP Apps).
+        extensions.extend([DocumentsExtension(local_rooms(sync, origin)), apps.extension()])
     host = include_local_mcp_server(app, extensions, name=MCP_SERVER_NAME)
     return describe_local_mcp_server(host)

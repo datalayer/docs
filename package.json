@@ -1,6 +1,6 @@
 {
   "name": "@datalayer/docs",
-  "version": "1.0.18",
+  "version": "1.0.19",
   "description": "Rich documents with live Jupyter cells, built on Lexical: the editor, its extensions, conversions (Markdown, LaTeX, Typst, PDF), agent tools, and the Reactor plugin that lists, opens and creates documents in any Reactor shell.",
   "license": "MIT",
   "repository": {
@@ -34,7 +34,8 @@
     "app:build": "rsbuild build -c app/rsbuild.config.ts",
     "app:dev": "rsbuild dev -c app/rsbuild.config.ts",
     "build": "npm run build:lib && npm run app:build",
-    "build:all": "npm run build:lib && npm run app:build && npm run extension:build",
+    "build:all": "npm run build:lib && npm run app:build && npm run extension:build && npm run build:view",
+    "build:view": "node scripts/view.mjs",
     "build:examples": "webpack",
     "build:jupyter": "cross-env VITE_BASE_URL=/static/datalayer_docs/ vite build --mode development && rm -rf datalayer_docs/jupyter/static && cp -r dist datalayer_docs/jupyter/static",
     "build:lib": "npm run validate:tools && gulp resources-to-lib && cross-env NODE_OPTIONS=--max-old-space-size=16384 tsc && node scripts/fix-esm-imports.js && node scripts/fully-specify-lib.mjs lib",
@@ -157,6 +158,7 @@
     "bundle-loader": "^0.5.6",
     "cross-env": "^7.0.3",
     "css-loader": "^7.1.2",
+    "esbuild": "^0.25.12",
     "eslint": "^10.9.1",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.6",

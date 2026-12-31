@@ -89,6 +89,10 @@ jobs:
           npm run extension:build
           test -f share/datalayer/reactor/apps/docs/index.html
           test -f share/datalayer/reactor/extensions/docs/remoteEntry.js
+          # What draws a document in a conversation (`document_show`): one script and one stylesheet in the Python package.
+          npm run build:view
+          test -f datalayer_docs/view/view.js
+          test -f datalayer_docs/view/view.css
 
       - name: Pack the npm package
         if: steps.plan.outputs.npm != ''
@@ -103,7 +107,8 @@ jobs:
           set -euo pipefail
           python -m pip install --upgrade pip build
           python -m pip install -e ".[test]"
-          python -m pytest tests/python -q
+          # The view is built above: its tests are required, not skipped.
+          DATALAYER_DOCS_VIEW_BUILT=1 python -m pytest tests/python -q
           python -m build --sdist --wheel --outdir dist-py .
           ls -la dist-py
 

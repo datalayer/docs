@@ -12,6 +12,7 @@ from typing import Annotated, Any, Dict, List, Literal, Optional, Sequence
 
 from loro_sync.kinds.document import DocumentModel, code, heading, jupyter_cell, node_text, paragraph, quote
 from loro_sync.mcp import KindExtension, RoomSession, discover_rooms, page
+from mcp.types import CallToolResult
 from loro_sync.protocol import KIND_DOCUMENT
 from pydantic import Field
 from reactor_mcp_server import ToolSpec
@@ -24,6 +25,52 @@ At = Annotated[
     Optional[int],
     Field(description="The position to insert at, from 0. Omit to append at the end."),
 ]
+
+# How many blocks the page of a document holds at once: the default, and the most.
+SHOWN_BLOCKS = 200
+SHOWN_BLOCKS_MAX = 500
+# The longest picture written in a document (a `data:` address) the page is sent.
+SHOWN_PICTURE_MAX = 400_000
+# What the page has no drawing for, by node type: the fields that hold it.
+_NOT_SHOWN = {"excalidraw": ("data",), "deck": ("spec",), "spreadsheet": ("workbook",)}
+# The outputs of a Jupyter cell the page draws: text, and a PNG.
+_SHOWN_MIME_TYPES = ("text/plain", "image/png")
+
+
+def _shown(node: Any) -> Any:
+    """A block as the page of `document_show` is sent it: what the page does
+    not draw is not sent. A drawing's data, an embedded deck or workbook, an
+    output that is markup or script, and a picture too long to pass in a
+    result stay in the document; the node keeps its type, so the page names
+    it where it stands."""
+    if isinstance(node, list):
+        return [_shown(each) for each in node]
+    if not isinstance(node, dict):
+        return node
+    kind = node.get("type")
+    out: Dict[str, Any] = {}
+    for key, value in node.items():
+        if key in _NOT_SHOWN.get(kind, ()):
+            continue
+        if key == "src" and isinstance(value, str) and len(value) > SHOWN_PICTURE_MAX:
+            continue
+        if kind == "jupyter-output" and key == "outputs" and isinstance(value, list):
+            out[key] = [_shown_output(each) for each in value if isinstance(each, dict)]
+            continue
+        out[key] = _shown(value) if isinstance(value, (dict, list)) else value
+    return out
+
+
+def _shown_output(output: Dict[str, Any]) -> Dict[str, Any]:
+    data = output.get("data")
+    if not isinstance(data, dict):
+        return {key: value for key, value in output.items() if key in ("output_type", "name", "text", "ename", "evalue")}
+    kept = {
+        mime: value
+        for mime, value in data.items()
+        if mime in _SHOWN_MIME_TYPES and len(str(value)) <= SHOWN_PICTURE_MAX
+    }
+    return {"output_type": output.get("output_type"), "data": kept}
 
 
 def _summary(index: int, block: Dict[str, Any]) -> Dict[str, Any]:
@@ -55,11 +102,14 @@ class DocumentsExtension(KindExtension):
     version = __version__
     model = DocumentModel
     where = "the block they are in"
+    # What draws a document in a conversation (`document_show`): datalayer_docs/view/, built by `npm run build:view`.
+    view = "datalayer_docs"
     description = "Read and edit a collaborative document, block by block, with the people who have it open."
     instructions = (
         "A document is a list of blocks (paragraphs, headings, quotes, code, Jupyter cells), addressed by "
         "position from 0. Read it with document_read before editing: positions change when others edit. "
-        "Every edit is seen at once by everybody who has the document open."
+        "Every edit is seen at once by everybody who has the document open. document_show draws the "
+        "document in the conversation, for the person: call it when they ask to see it, not to read it yourself."
     )
 
     async def _insert(self, room_id: str, index: Optional[int], blocks: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -96,6 +146,37 @@ class DocumentsExtension(KindExtension):
                 if positions.stop < len(blocks):
                     out["next_offset"] = positions.stop
                 return out
+
+        async def show(
+            room_id: RoomId,
+            offset: Annotated[int, Field(description="The first block the page holds, from 0.", ge=0)] = 0,
+            limit: Annotated[int, Field(description="How many blocks the page holds.", ge=1, le=SHOWN_BLOCKS_MAX)] = SHOWN_BLOCKS,
+        ) -> CallToolResult:
+            """Show a document to the person, drawn in the conversation.
+
+            For the person, where the conversation draws pages (MCP Apps).
+            To read the document yourself, use document_read. The page holds
+            a run of blocks and asks for the next run by itself. Drawings,
+            videos, embedded decks and spreadsheets are named there, not
+            drawn.
+
+            Returns a sentence saying what is shown; the page is handed the
+            `blocks` of the run, its `offset` and `total_blocks`.
+            """
+            async with self.read(room_id) as session:
+                blocks = session.model.blocks()
+                positions = page(len(blocks), offset, limit)
+                shown = [_shown(blocks[at]) for at in positions]
+                said = (
+                    f"The document is shown to the person: blocks {positions.start + 1} to {positions.stop} of {len(blocks)}."
+                    if shown
+                    else f"The document is shown to the person: no block from {offset} (it has {len(blocks)})."
+                )
+                return self.shown(
+                    said,
+                    {"blocks": shown, "offset": positions.start, "total_blocks": len(blocks)},
+                    {"room_id": room_id, "offset": positions.start, "limit": limit},
+                )
 
         async def read_block(room_id: RoomId, index: Index) -> Dict[str, Any]:
             """Read one block in full.
@@ -204,6 +285,7 @@ class DocumentsExtension(KindExtension):
         return [
             self.spec("read", read, "Read Document", read_only=True),
             self.spec("read_block", read_block, "Read Document Block", read_only=True),
+            self.show_spec(show, "Show Document"),
             self.spec("insert_paragraph", insert_paragraph, "Insert Paragraph"),
             self.spec("insert_heading", insert_heading, "Insert Heading"),
             self.spec("insert_quote", insert_quote, "Insert Quote"),

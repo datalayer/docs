@@ -32,7 +32,7 @@ dependencies = [
   "fastapi>=0.115.0",
   # `server` makes every document a room two tabs edit together (datalayer_docs.sync).
   # Its `mcp` extra: the frame the `documents` toolset is written in (datalayer_docs.toolset).
-  "loro-sync[mcp]>=2.5.0",
+  "loro-sync[mcp]>=2.5.1",
   "pydantic>=2.8.0",
   "typer>=0.12",
   "uvicorn>=0.30.0",
@@ -85,6 +85,8 @@ packages = ["datalayer_docs"]
 # unless they are declared as build artifacts.
 artifacts = [
   "datalayer_docs/jupyter/static",
+  # What draws a document in a conversation (`document_show`): `npm run build:view`.
+  "datalayer_docs/view",
   "share/datalayer/reactor/apps/docs",
   "share/datalayer/reactor/extensions/docs",
 ]
@@ -112,6 +114,7 @@ include = [
 artifacts = [
   "share/datalayer/reactor/apps/docs",
   "share/datalayer/reactor/extensions/docs",
+  "datalayer_docs/view",
 ]
 
 [tool.pytest.ini_options]

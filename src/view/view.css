@@ -1,0 +1,40 @@
+/*
+ * Copyright (c) 2021-Present Datalayer, Inc.
+ *
+ * MIT License
+ */
+
+/* The page of a document in a conversation. Colours are the frame's (`--dla-*`), which are the host's. */
+.dla-doc { font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.dla-doc > :first-child { margin-top: 0; }
+.dla-doc h1 { font-size: 22px; } .dla-doc h2 { font-size: 18px; } .dla-doc h3 { font-size: 16px; }
+.dla-doc h1, .dla-doc h2, .dla-doc h3, .dla-doc h4, .dla-doc h5, .dla-doc h6 { line-height: 1.25; margin: 20px 0 8px; font-weight: 600; }
+.dla-doc p { margin: 0 0 10px; }
+.dla-doc a { color: var(--dla-accent); }
+.dla-doc blockquote { margin: 0 0 10px; padding: 0 12px; border-inline-start: 3px solid var(--dla-line); color: var(--dla-dim); }
+.dla-doc ul, .dla-doc ol { margin: 0 0 10px; padding-inline-start: 24px; }
+.dla-doc .dla-doc-checks { list-style: none; padding-inline-start: 4px; }
+.dla-doc .dla-doc-checks input { margin-inline-end: 6px; }
+.dla-doc code, .dla-doc pre { font-family: var(--dla-mono); font-size: 12.5px; }
+.dla-doc code { background: var(--dla-soft); border-radius: 4px; padding: 1px 4px; }
+.dla-doc pre { margin: 0; padding: 10px 12px; background: var(--dla-soft); border-radius: 6px; overflow-x: auto; white-space: pre; }
+.dla-doc pre code { background: none; padding: 0; }
+.dla-doc figure { margin: 0 0 10px; }
+.dla-doc figcaption { font-size: 12px; margin-bottom: 4px; }
+.dla-doc hr { border: 0; border-top: 1px solid var(--dla-line); margin: 16px 0; }
+.dla-doc mark { background: color-mix(in srgb, #f5d90a 45%, transparent); color: inherit; }
+.dla-doc details { margin: 0 0 10px; padding: 6px 10px; border: 1px solid var(--dla-line); border-radius: 6px; }
+.dla-doc summary { cursor: pointer; font-weight: 600; }
+.dla-doc-table { overflow-x: auto; margin: 0 0 10px; }
+.dla-doc table { border-collapse: collapse; }
+.dla-doc th, .dla-doc td { border: 1px solid var(--dla-line); padding: 4px 8px; vertical-align: top; text-align: start; }
+.dla-doc th { background: var(--dla-soft); font-weight: 600; }
+.dla-doc th p, .dla-doc td p { margin: 0; }
+.dla-doc-columns { display: flex; gap: 16px; margin: 0 0 10px; }
+.dla-doc-columns > div { flex: 1; min-width: 0; }
+.dla-doc-outputs { margin: -6px 0 10px; }
+.dla-doc-outputs pre { background: none; border: 1px solid var(--dla-line); white-space: pre-wrap; }
+.dla-doc-error { color: var(--dla-danger); }
+.dla-doc-picture { max-width: 100%; height: auto; }
+.dla-doc-notice { color: var(--dla-dim); font-style: italic; }
+p.dla-doc-notice { margin: 0 0 10px; padding: 8px 10px; border: 1px dashed var(--dla-line); border-radius: 6px; }

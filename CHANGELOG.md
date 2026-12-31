@@ -2,6 +2,22 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 1.0.19
+
+- `document_show`: the document drawn in a conversation, on a host of MCP
+  Apps (Claude, VS Code, the Datalayer chat). The tool names the page
+  `ui://datalayer-docs/view.html` and answers a sentence and a run of blocks;
+  the page draws them (paragraphs, headings, lists, code, tables, links, the
+  source of an equation and of a Jupyter cell with its text and picture
+  outputs) and asks the host for the next run or a fresh one. It is one
+  document (`datalayer_docs/view/`, built by `npm run build:view`, 6 kB of
+  script, carried by the wheel) with no editor and no framework: it holds no
+  token, fetches nothing, and writes every text of the document as text.
+  Drawings, videos, embedded decks and spreadsheets are named there, not
+  drawn, and their data is not sent. `docs server` serves the page with the
+  `documents` toolset. Needs loro-sync 2.5.1 or later.
+- `document_set_block_text` is a write, not destructive: only `document_delete_block` removes something, and a host classes a tool by its hints.
+
 ## 1.0.18
 
 - The `documents` MCP toolset ships with this package (`datalayer_docs.toolset`,

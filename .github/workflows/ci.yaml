@@ -49,6 +49,10 @@ jobs:
           npm run extension:build
           test -f share/datalayer/reactor/apps/docs/index.html
           test -f share/datalayer/reactor/extensions/docs/remoteEntry.js
+          # What draws a document in a conversation (`document_show`): one script and one stylesheet in the Python package.
+          npm run build:view
+          test -f datalayer_docs/view/view.js
+          test -f datalayer_docs/view/view.css
 
   python:
     name: Python ${{ matrix.python-version }}

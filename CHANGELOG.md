@@ -2,7 +2,7 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
-## Next
+## 1.0.18
 
 - The `documents` MCP toolset ships with this package (`datalayer_docs.toolset`,
   entry point `datalayer-docs` in `reactor.mcp.extensions`; it was
@@ -11,6 +11,10 @@
   rooms at `/mcp?documents`, with `document_list`, for an agent outside the
   page; the Datalayer MCP server serves the same tools for a document of a
   space. Needs loro-sync 2.5.0 or later.
+- Marimo is gone from the package: no picker entry, no
+  `INSERT_MARIMO_CELL_COMMAND`, no example. A saved cell whose variant the
+  application does not provide is kept as saved, a sentence stands in its
+  place, and it does not run.
 
 ## 1.0.13
 

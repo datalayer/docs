@@ -292,7 +292,7 @@ class DocumentsExtension(KindExtension):
             self.spec("insert_code", insert_code, "Insert Code Block"),
             self.spec("insert_jupyter_cell", insert_jupyter_cell, "Insert Jupyter Cell"),
             self.spec("insert_block", insert_block, "Insert Block"),
-            self.spec("set_block_text", set_block_text, "Set Block Text", destructive=True, idempotent=True),
+            self.spec("set_block_text", set_block_text, "Set Block Text", idempotent=True),
             self.spec("delete_block", delete_block, "Delete Block", destructive=True),
             self.spec("move_block", move_block, "Move Block"),
             *self.shared(),

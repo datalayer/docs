@@ -16,6 +16,7 @@
   Drawings, videos, embedded decks and spreadsheets are named there, not
   drawn, and their data is not sent. `docs server` serves the page with the
   `documents` toolset. Needs loro-sync 2.5.1 or later.
+- `document_set_block_text` is a write, not destructive: only `document_delete_block` removes something, and a host classes a tool by its hints.
 
 ## 1.0.18
 

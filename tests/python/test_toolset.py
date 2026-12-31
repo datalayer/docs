@@ -108,6 +108,8 @@ async def test_the_toolset_says_what_it_is(served):
             assert argument.get("description"), f"{tool.name}.{name}"
         reads = tool.name.split("_", 1)[1].startswith(("read", "list", "get", "show"))
         assert said.read_only_hint is reads, tool.name
+    # Destructive is a tool that removes something. An edit that replaces a text is a write.
+    assert sorted(tool.name for tool in tools if tool.annotations.destructive_hint) == ['document_delete_block']
 
 
 def test_the_entry_point_is_the_toolset():

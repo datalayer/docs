@@ -2,6 +2,15 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 1.0.20
+
+- A state directory: `docs server --state-dir <dir>`, or
+  `DATALAYER_DOCS_STATE_DIR` for every command, names where the rooms of open
+  documents and the links are kept (`.sync/`). They stay in the folder of
+  documents when none is named, as before. With one, a folder of documents
+  holds its `.docs` files only. `DocStore(directory, state_directory)` and
+  `create_app(state_dir=...)` take it too.
+
 ## 1.0.19
 
 - `document_show`: the document drawn in a conversation, on a host of MCP

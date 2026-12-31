@@ -16,7 +16,7 @@ Datalayer cloud's, so the interface has one code path for both:
   name.
 - ``/sync/shares…`` makes, lists and revokes link tokens.
 
-A room is kept by a ``LocalDirectoryStore`` under ``<docs dir>/.sync`` (the
+A room is kept by a ``LocalDirectoryStore`` under ``<state dir>/.sync`` (the
 Loro snapshot, with its history) and written back to the document's
 ``.docs`` file, which stays what every other tool reads.
 
@@ -107,7 +107,7 @@ def _room_file(identifier: str) -> str:
 
 
 class DocShares:
-    """The link tokens of a documents directory, in ``.sync/shares.json``.
+    """The link tokens of a documents directory, in ``.sync/shares.json`` of its state directory.
 
     A token is shown once, when the link is made: only its SHA-256 is kept.
     The file is read again when another process changed it (``docs share``
@@ -215,7 +215,7 @@ class DocsRoomStore:
 
     def __init__(self, docs: DocStore) -> None:
         self.docs = docs
-        self.rooms = LocalDirectoryStore(docs.directory / SYNC_DIRECTORY)
+        self.rooms = LocalDirectoryStore(docs.state_directory / SYNC_DIRECTORY)
 
     def _content(self, identifier: str) -> Optional[dict[str, Any]]:
         try:
@@ -271,7 +271,7 @@ class DocsSync:
     def __init__(self, docs: DocStore, *, user_name: Optional[str] = None) -> None:
         self.docs = docs
         self.user_name = local_user_name(user_name)
-        self.shares = DocShares(docs.directory)
+        self.shares = DocShares(docs.state_directory)
         self.store = DocsRoomStore(docs)
         # What the person at this machine joins a room with: new at each start,
         # and asked for again at the door by a tab that reconnects.

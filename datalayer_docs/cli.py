@@ -24,6 +24,7 @@ runs the same group.
 from __future__ import annotations
 
 import json
+import os
 import re
 import tempfile
 import webbrowser
@@ -38,6 +39,7 @@ from .__version__ import __version__
 from .commands import starter_content
 from .storage import (
     LEGACY_SUFFIXES,
+    STATE_DIR_VARIABLE,
     SUFFIX,
     DocNotFound,
     DocStore,
@@ -169,6 +171,11 @@ def server(
     docs_dir: Optional[Path] = typer.Option(
         None, "--docs-dir", help="Where documents are stored (else $DATALAYER_DOCS_DIR, else ~/.datalayer/docs)."
     ),
+    state_dir: Optional[Path] = typer.Option(
+        None,
+        "--state-dir",
+        help="Where the rooms and the links are kept (else $DATALAYER_DOCS_STATE_DIR, else with the documents).",
+    ),
     ui: bool = typer.Option(True, "--ui/--no-ui", help="Serve the built interface at /."),
     open_browser: bool = typer.Option(True, "--open/--no-open", help="Open the interface in a browser."),
     reload: bool = typer.Option(False, "--reload", help="Reload on code changes (development)."),
@@ -213,6 +220,10 @@ def server(
     if loaded is not None and selected_dir is None:
         temporary = tempfile.TemporaryDirectory(prefix="datalayer-docs-")
         selected_dir = Path(temporary.name)
+    # Every store of this command keeps its state in the one place: the environment names it.
+    old_state = os.environ.get(STATE_DIR_VARIABLE)
+    if state_dir is not None:
+        os.environ[STATE_DIR_VARIABLE] = str(state_dir)
     try:
         path = ""
         if loaded is not None:
@@ -242,6 +253,10 @@ def server(
                     pass
             run_reactor_host(application, host=host, port=port, reload=reload)
     finally:
+        if old_state is None:
+            os.environ.pop(STATE_DIR_VARIABLE, None)
+        else:
+            os.environ[STATE_DIR_VARIABLE] = old_state
         if temporary is not None:
             temporary.cleanup()
 
@@ -399,7 +414,7 @@ def delete(
     from .sync import DocShares, DocsRoomStore
 
     DocsRoomStore(store).forget(doc_id)
-    DocShares(store.directory).forget(doc_id)
+    DocShares(store.state_directory).forget(doc_id)
     typer.echo(f"Deleted {doc_id}.")
 
 
@@ -425,7 +440,7 @@ def share(
         typer.secho(f"There is no document {doc_id}.", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from None
     try:
-        record, token = DocShares(store.directory).create(doc_id, access)
+        record, token = DocShares(store.state_directory).create(doc_id, access)
     except ValueError as error:
         typer.secho(str(error), fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from None
@@ -445,7 +460,7 @@ def unshare(
     """
     from .sync import DocShares
 
-    record = DocShares(_store(docs_dir).directory).revoke(share_id)
+    record = DocShares(_store(docs_dir).state_directory).revoke(share_id)
     if record is None:
         typer.secho(f"There is no link {share_id}.", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1)

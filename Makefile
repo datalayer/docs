@@ -23,7 +23,10 @@ build-extension: ## build the Module Federation container into share/ (what othe
 build-jupyter: ## build the Jupyter server extension's page into datalayer_docs/jupyter/static
 	npm run build:jupyter
 
-build: build-lib build-app build-extension ## build everything the wheel carries
+build-view: ## build what draws a document in a conversation (`document_show`), which the server needs to start its tools
+	npm run build:view
+
+build: build-lib build-app build-extension build-view ## build everything the wheel carries
 
 wheel: ## build the wheel and sdist (with whatever share/ holds; DATALAYER_DOCS_BUILD_JS=1 builds it)
 	python -m build
